@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VZ App Hub &amp; VZ Play — Ekosistem Aplikasi vz.gay</title>
+    <meta
+      name="description"
+      content="Portal App Hub terpadu ekosistem vz.gay untuk domain app.vz.gay dan play.vz.gay: akses seluruh aplikasi utilitas, AI, layanan web, serta gerbang ke game.vz.gay."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="author" content="PT Galeri Langkah Bahagia Yuwana (galbay)" />
+    <meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B0D11" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://app.vz.gay/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="app.vz.gay" />
+    <meta property="og:url" content="https://app.vz.gay/" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:title" content="VZ App Hub &amp; VZ Play — Ekosistem Aplikasi vz.gay" />
+    <meta
+      property="og:description"
+      content="Portal App Hub terpadu ekosistem vz.gay untuk domain app.vz.gay dan play.vz.gay: akses seluruh aplikasi utilitas, AI, layanan web, serta gerbang ke game.vz.gay."
+    />
+    <meta property="og:image" content="https://vz.gay/og-banner.jpg" />
+    <meta
+      property="og:image:alt"
+      content="VZ App Hub &amp; VZ Play — Portal aplikasi ekosistem vz.gay oleh PT Galeri Langkah Bahagia Yuwana (galbay)"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="VZ App Hub &amp; VZ Play — Ekosistem Aplikasi vz.gay" />
+    <meta
+      name="twitter:description"
+      content="Portal App Hub terpadu ekosistem vz.gay untuk domain app.vz.gay dan play.vz.gay: akses seluruh aplikasi utilitas, AI, layanan web, serta gerbang ke game.vz.gay."
+    />
+    <meta name="twitter:image" content="https://vz.gay/og-banner.jpg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://vz.gay/#website",
+            "name": "vz.gay",
+            "url": "https://vz.gay/",
+            "inLanguage": ["id", "en"],
+            "publisher": {
+              "@id": "https://vz.gay/#org"
+            },
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://search.vz.gay/search?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://vz.gay/#portal",
+            "name": "vz.gay",
+            "url": "https://vz.gay/",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "All",
+            "inLanguage": ["id", "en"],
+            "description": "Akses seluruh layanan ekosistem vz.gay dari satu portal: pencarian web, transfer file, blog, builder, aplikasi, dan akun SSO terpadu.",
+            "image": "https://vz.gay/og-banner.jpg",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "IDR"
+            },
+            "publisher": {
+              "@id": "https://vz.gay/#org"
+            }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://vz.gay/#org",
+            "name": "PT Galeri Langkah Bahagia Yuwana (galbay)",
+            "alternateName": "galbay",
+            "url": "https://vz.gay",
+            "sameAs": [
+              "https://vz.gay",
+              "https://jajanserver.com",
+              "https://search.vz.gay",
+              "https://files.vz.gay"
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('vz_theme') || 'system';
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = saved === 'dark' || (saved === 'system' && prefersDark);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#FAFAFA] text-slate-900 dark:bg-[#0B0D11] dark:text-slate-100 antialiased selection:bg-blue-600 selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

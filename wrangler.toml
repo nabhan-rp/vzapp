@@ -1,0 +1,55 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "vz-app-play-hub"
+main = "src/worker.ts"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = [
+  "/api/*",
+  "/",
+  "/apps",
+  "/play",
+  "/services",
+  "/services/*",
+  "/desk",
+  "/live-domains",
+  "/about",
+  "/robots.txt",
+  "/sitemap.xml"
+]
+
+[vars]
+APP_DOMAIN = "app.vz.gay"
+PLAY_DOMAIN = "play.vz.gay"
+GAME_DOMAIN = "game.vz.gay"
+AUTH0_DOMAIN = "accounts.vz.gay"
+ACCOUNT_DASHBOARD_URL = "https://myaccount.vz.gay"
+SPONSOR_DOMAIN = "jajanserver.com"
+
+# 2-in-1 Custom Domain Routes (aktifkan sesuai zone Cloudflare Anda atau hubungkan lewat Workers Dashboard -> Settings -> Domains & Routes):
+# [[routes]]
+# pattern = "app.vz.gay"
+# custom_domain = true
+#
+# [[routes]]
+# pattern = "play.vz.gay"
+# custom_domain = true
+
+# Opsional: Hubungkan binding D1, KV, dan R2 melalui Cloudflare Workers Dashboard
+# (Settings -> Bindings) atau aktifkan blok di bawah setelah ID tersedia:
+#
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "vz_portal_db"
+# database_id = "<YOUR_D1_DATABASE_ID>"
+#
+# [[kv_namespaces]]
+# binding = "PORTAL_KV"
+# id = "<YOUR_KV_NAMESPACE_ID>"
+#
+# [[r2_buckets]]
+# binding = "ASSETS_BUCKET"
+# bucket_name = "vz-gay-assets"
