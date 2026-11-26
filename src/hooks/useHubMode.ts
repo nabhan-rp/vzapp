@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type HubMode = 'app' | 'play';
 
+export const APP_HUB_URL = 'https://app.vz.gay/';
+export const PLAY_HUB_URL = 'https://play.vz.gay/';
+
 const HUB_MODE_STORAGE_KEY = 'vz_hub_mode';
 
 function detectHostnameInfo(): {
@@ -13,10 +16,10 @@ function detectHostnameInfo(): {
   }
 
   const host = window.location.hostname.toLowerCase();
-  if (host === 'play.vz.gay' || host.startsWith('play.')) {
+  if (host === 'play.vz.gay' || host.endsWith('.play.vz.gay')) {
     return { hostMode: 'play', isProductionHost: true };
   }
-  if (host === 'app.vz.gay' || host.startsWith('app.')) {
+  if (host === 'app.vz.gay' || host.endsWith('.app.vz.gay')) {
     return { hostMode: 'app', isProductionHost: true };
   }
 
@@ -37,14 +40,6 @@ function resolveInitialHubMode(): HubMode {
     return queryHub;
   }
 
-  const path = window.location.pathname.toLowerCase();
-  if (path === '/play' || path.startsWith('/play/')) {
-    return 'play';
-  }
-  if (path === '/apps' || path.startsWith('/apps/')) {
-    return 'app';
-  }
-
   try {
     const saved = localStorage.getItem(HUB_MODE_STORAGE_KEY);
     if (saved === 'play' || saved === 'app') {
@@ -57,33 +52,52 @@ function resolveInitialHubMode(): HubMode {
   return hostMode ?? 'app';
 }
 
+export function getHubUrl(mode: HubMode): string {
+  return mode === 'play' ? PLAY_HUB_URL : APP_HUB_URL;
+}
+
 export function useHubMode() {
   const [{ isProductionHost }] = useState(detectHostnameInfo);
   const [hubMode, setHubModeState] = useState<HubMode>(resolveInitialHubMode);
 
-  const setHubMode = useCallback((nextMode: HubMode) => {
-    setHubModeState(nextMode);
-    try {
-      localStorage.setItem(HUB_MODE_STORAGE_KEY, nextMode);
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+  const switchHub = useCallback(
+    (nextMode: HubMode) => {
+      if (isProductionHost) {
+        if (nextMode === hubMode) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        window.location.assign(getHubUrl(nextMode));
+        return;
+      }
+
+      setHubModeState(nextMode);
+      try {
+        localStorage.setItem(HUB_MODE_STORAGE_KEY, nextMode);
+      } catch {
+        // Ignore storage errors
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [isProductionHost, hubMode]
+  );
 
   useEffect(() => {
-    try {
-      localStorage.setItem(HUB_MODE_STORAGE_KEY, hubMode);
-    } catch {
-      // Ignore storage errors
+    if (!isProductionHost) {
+      try {
+        localStorage.setItem(HUB_MODE_STORAGE_KEY, hubMode);
+      } catch {
+        // Ignore storage errors
+      }
     }
-  }, [hubMode]);
+  }, [hubMode, isProductionHost]);
 
   const activeDomain = hubMode === 'play' ? 'play.vz.gay' : 'app.vz.gay';
   const siblingDomain = hubMode === 'play' ? 'app.vz.gay' : 'play.vz.gay';
 
   return {
     hubMode,
-    setHubMode,
+    switchHub,
     isProductionHost,
     activeDomain,
     siblingDomain,

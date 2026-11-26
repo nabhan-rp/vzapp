@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, Copy, ShieldAlert, X } from 'lucide-react';
 import { UI_COPY, type Language } from '../data/i18n';
 import type { VzService } from '../data/services';
@@ -12,17 +12,36 @@ interface ServiceModalProps {
 
 export function ServiceModal({ service, lang, onClose }: ServiceModalProps) {
   const [copiedText, setCopiedText] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const t = UI_COPY[lang];
 
   useEffect(() => {
+    setCopiedText(null);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+
     if (!service) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKey);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
   }, [service, onClose]);
 
   if (!service) return null;
@@ -31,7 +50,13 @@ export function ServiceModal({ service, lang, onClose }: ServiceModalProps) {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedText(value);
-      window.setTimeout(() => setCopiedText(null), 1500);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedText(null);
+        copyTimerRef.current = null;
+      }, 1500);
     } catch {
       // Ignore clipboard failure
     }

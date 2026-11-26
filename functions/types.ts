@@ -28,6 +28,8 @@ export interface CloudflareEnv {
   PORTAL_KV?: KVNamespace;
   ASSETS_BUCKET?: R2Bucket;
   APP_DOMAIN?: string;
+  PLAY_DOMAIN?: string;
+  GAME_DOMAIN?: string;
   AUTH0_DOMAIN?: string;
   ACCOUNT_DASHBOARD_URL?: string;
   SPONSOR_DOMAIN?: string;

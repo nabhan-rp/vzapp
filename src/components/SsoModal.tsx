@@ -1,74 +1,100 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowUpRight, CheckCircle2, LogOut, ShieldCheck, X } from 'lucide-react';
+import { useEffect } from 'react';
+import { useAuth0 } from '@auth0/auth0-react';
+import {
+  AlertCircle,
+  ArrowUpRight,
+  CheckCircle2,
+  Loader2,
+  LogIn,
+  LogOut,
+  ShieldCheck,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { isSafeHttpsUrl } from '../config/auth0';
 import { UI_COPY, type Language } from '../data/i18n';
-import { calculateAgeFromDob, type SsoSession } from '../hooks/useSsoSession';
 
 interface SsoModalProps {
   isOpen: boolean;
   lang: Language;
-  session: SsoSession;
-  age: number | null;
-  isVerifiedAdult21: boolean;
-  onSignIn: (username: string, birthDate: string) => void;
-  onSignOut: () => void;
+  activeDomain: string;
+  auth0Domain: string;
+  accountPortalUrl: string;
   onClose: () => void;
+}
+
+function getInitials(nameOrEmail?: string): string {
+  if (!nameOrEmail) return 'VZ';
+  const cleaned = nameOrEmail.trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
 }
 
 export function SsoModal({
   isOpen,
   lang,
-  session,
-  age,
-  isVerifiedAdult21,
-  onSignIn,
-  onSignOut,
+  activeDomain,
+  auth0Domain,
+  accountPortalUrl,
   onClose,
 }: SsoModalProps) {
   const t = UI_COPY[lang].ssoModal;
-  const [usernameInput, setUsernameInput] = useState(session.username || '');
-  const [dobInput, setDobInput] = useState(session.birthDate || '');
-  const [formError, setFormError] = useState('');
-
-  useEffect(() => {
-    setUsernameInput(session.username || '');
-    setDobInput(session.birthDate || '');
-    setFormError('');
-  }, [session.username, session.birthDate, isOpen]);
+  const {
+    isLoading,
+    isAuthenticated,
+    error,
+    user,
+    loginWithRedirect,
+    logout,
+  } = useAuth0();
 
   useEffect(() => {
     if (!isOpen) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKey);
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
-  const auth0Domain = import.meta.env.VITE_AUTH0_DOMAIN || 'accounts.vz.gay';
-  const clientId = import.meta.env.VITE_AUTH0_CLIENT_ID || '';
-  const accountPortalUrl = import.meta.env.VITE_ACCOUNT_PORTAL_URL || 'https://myaccount.vz.gay';
-  const redirectUri =
-    import.meta.env.VITE_AUTH0_REDIRECT_URI ||
-    (typeof window !== 'undefined' ? `${window.location.origin}/callback` : 'https://vz.gay/callback');
-
-  const authorizeUrl = clientId
-    ? `https://${auth0Domain}/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=openid%20profile%20email`
-    : `https://${auth0Domain}`;
-
-  const handleVerifySubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const calculated = calculateAgeFromDob(dobInput);
-    if (calculated === null) {
-      setFormError(t.invalidDobError);
-      return;
-    }
-    setFormError('');
-    onSignIn(usernameInput.trim() || 'vz_user', dobInput);
+  const handleLogin = () => {
+    void loginWithRedirect({
+      appState: { returnTo: '/' },
+    });
   };
+
+  const handleSignup = () => {
+    void loginWithRedirect({
+      appState: { returnTo: '/' },
+      authorizationParams: { screen_hint: 'signup' },
+    });
+  };
+
+  const handleLogout = () => {
+    void logout({
+      logoutParams: {
+        returnTo: window.location.origin,
+      },
+    });
+  };
+
+  const safeAvatarUrl = isSafeHttpsUrl(user?.picture) ? user.picture : null;
+  const displayName = user?.name || user?.nickname || user?.email || 'VZ Member';
 
   return (
     <div
@@ -82,6 +108,7 @@ export function SsoModal({
         className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#13161C] border border-slate-200 dark:border-[#262C3A] shadow-xl p-5 sm:p-7"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Header */}
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-[#232732]">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
@@ -110,137 +137,195 @@ export function SsoModal({
           </button>
         </div>
 
+        {/* Body */}
         <div className="mt-5 space-y-4">
-          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            {t.howItWorks}
-          </p>
-
-          <div className="space-y-2.5">
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-2">
-              <span className="text-xs text-slate-500 dark:text-slate-400">{t.ssoDomainLabel}</span>
-              <span className="font-mono text-xs sm:text-sm font-medium text-slate-900 dark:text-white">
-                {auth0Domain}
-              </span>
+          {error && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 flex items-start gap-2.5 text-xs sm:text-sm text-rose-800 dark:text-rose-200"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+              <div className="min-w-0">
+                <span className="font-semibold">{t.authErrorPrefix}</span>{' '}
+                <span className="break-words">{error.message}</span>
+              </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-2">
-              <span className="text-xs text-slate-500 dark:text-slate-400">{t.dashboardLabel}</span>
-              <span className="font-mono text-xs sm:text-sm font-medium text-slate-900 dark:text-white">
-                myaccount.vz.gay
-              </span>
+          )}
+
+          {isLoading ? (
+            <div className="py-8 flex flex-col items-center justify-center gap-3 text-slate-600 dark:text-slate-300">
+              <Loader2 className="w-6 h-6 animate-spin text-blue-600 dark:text-blue-400" />
+              <p className="text-sm">{t.loadingText}</p>
             </div>
-          </div>
+          ) : isAuthenticated && user ? (
+            <>
+              {/* Authenticated User Profile Card */}
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] space-y-4">
+                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  {t.profileTitle}
+                </div>
 
-          {/* Interactive SSO + 21+ Date of Birth Verification */}
-          <div className="pt-4 border-t border-slate-200 dark:border-[#232732]">
-            <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-              {t.sessionSectionTitle}
-            </h3>
+                <div className="flex items-center gap-3.5">
+                  {safeAvatarUrl ? (
+                    <img
+                      src={safeAvatarUrl}
+                      alt={displayName}
+                      referrerPolicy="no-referrer"
+                      className="w-12 h-12 rounded-full object-cover border border-slate-200 dark:border-[#2A303E] shrink-0"
+                    />
+                  ) : (
+                    <div className="w-12 h-12 rounded-full bg-blue-600 text-white font-display font-bold text-sm flex items-center justify-center shrink-0">
+                      {getInitials(displayName)}
+                    </div>
+                  )}
 
-            {session.isAuthenticated && (
-              <div className="mt-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-900 dark:text-white">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>
-                      {t.activeSessionLabel}{' '}
-                      <span className="font-mono">{session.username}</span>
-                      {age !== null ? ` (${age} ${t.ageYearsLabel})` : ''}
-                    </span>
+                  <div className="min-w-0">
+                    <div className="font-display text-base font-bold text-slate-900 dark:text-white truncate">
+                      {displayName}
+                    </div>
+                    {user.email && (
+                      <div className="font-mono text-xs text-slate-600 dark:text-slate-300 truncate">
+                        {user.email}
+                      </div>
+                    )}
+                    <div className="mt-1 inline-flex items-center gap-1.5 text-xs">
+                      <CheckCircle2
+                        className={`w-3.5 h-3.5 ${
+                          user.email_verified
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-amber-600 dark:text-amber-400'
+                        }`}
+                      />
+                      <span
+                        className={
+                          user.email_verified
+                            ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                            : 'text-amber-700 dark:text-amber-400 font-medium'
+                        }
+                      >
+                        {user.email_verified
+                          ? t.emailVerifiedLabel
+                          : t.emailUnverifiedLabel}
+                      </span>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={onSignOut}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>{t.signOutButton}</span>
-                  </button>
                 </div>
-                <p
-                  className={`text-xs leading-relaxed ${
-                    isVerifiedAdult21
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-amber-700 dark:text-amber-400'
-                  }`}
+              </div>
+
+              <div className="space-y-2">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-2">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {t.activePortalLabel}
+                  </span>
+                  <span className="font-mono text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400">
+                    {activeDomain}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-2">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {t.ssoDomainLabel}
+                  </span>
+                  <span className="font-mono text-xs sm:text-sm font-medium text-slate-900 dark:text-white">
+                    {auth0Domain}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                {t.isolatedSessionNote}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {t.howItWorks}
+              </p>
+
+              <div className="space-y-2.5">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-2">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {t.activePortalLabel}
+                  </span>
+                  <span className="font-mono text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400">
+                    {activeDomain}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-2">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {t.ssoDomainLabel}
+                  </span>
+                  <span className="font-mono text-xs sm:text-sm font-medium text-slate-900 dark:text-white">
+                    {auth0Domain}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-2">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {t.dashboardLabel}
+                  </span>
+                  <span className="font-mono text-xs sm:text-sm font-medium text-slate-900 dark:text-white">
+                    myaccount.vz.gay
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                {t.isolatedSessionNote}
+              </p>
+
+              {/* Auth0 Universal Login & Signup Buttons */}
+              <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleLogin}
+                  className="w-full py-2.5 px-4 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 rounded-xl transition-colors cursor-pointer"
                 >
-                  {isVerifiedAdult21 ? t.unlocked21Note : t.restrictedUnder21Note}
-                </p>
+                  <LogIn className="w-4 h-4" />
+                  <span>{t.loginButton}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSignup}
+                  className="w-full py-2.5 px-4 inline-flex items-center justify-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 hover:bg-slate-200 dark:bg-[#1E232F] dark:hover:bg-[#272D3C] rounded-xl transition-colors cursor-pointer"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>{t.signupButton}</span>
+                </button>
               </div>
-            )}
-
-            <form onSubmit={handleVerifySubmit} className="mt-3 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="sso-username"
-                    className="block text-xs font-medium text-slate-600 dark:text-slate-300"
-                  >
-                    {t.usernameLabel}
-                  </label>
-                  <input
-                    id="sso-username"
-                    type="text"
-                    value={usernameInput}
-                    onChange={(e) => setUsernameInput(e.target.value)}
-                    placeholder={t.usernamePlaceholder}
-                    className="mt-1 w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0E1117] border border-slate-300 dark:border-[#2A303E] text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="sso-dob"
-                    className="block text-xs font-medium text-slate-600 dark:text-slate-300"
-                  >
-                    {t.dobLabel}
-                  </label>
-                  <input
-                    id="sso-dob"
-                    type="date"
-                    required
-                    value={dobInput}
-                    onChange={(e) => setDobInput(e.target.value)}
-                    className="mt-1 w-full px-3 py-2 text-sm rounded-lg bg-white dark:bg-[#0E1117] border border-slate-300 dark:border-[#2A303E] text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <p className="text-xs text-slate-500 dark:text-slate-400">{t.dobHelper}</p>
-
-              {formError && (
-                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
-                  {formError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                className="w-full py-2 px-4 text-xs sm:text-sm font-medium text-slate-900 dark:text-white bg-slate-100 hover:bg-slate-200 dark:bg-[#1E232F] dark:hover:bg-[#272D3C] rounded-lg transition-colors cursor-pointer"
-              >
-                {t.verifyButton}
-              </button>
-            </form>
-          </div>
+            </>
+          )}
         </div>
 
-        <div className="mt-6 pt-4 border-t border-slate-200 dark:border-[#232732] flex flex-wrap items-center justify-end gap-3">
+        {/* Footer Actions */}
+        <div className="mt-6 pt-4 border-t border-slate-200 dark:border-[#232732] flex flex-wrap items-center justify-between gap-3">
           <a
             href={accountPortalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-[#1E232F] dark:hover:bg-[#272D3C] rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
           >
             <span>{t.openDashboard}</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </a>
-          <a
-            href={authorizeUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 rounded-lg transition-colors whitespace-nowrap shrink-0"
-          >
-            <span>{t.launchLogin}</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </a>
+
+          <div className="flex items-center gap-2.5">
+            {isAuthenticated && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-medium text-rose-700 dark:text-rose-300 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>{t.signOutButton}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-[#1E232F] dark:hover:bg-[#272D3C] rounded-lg transition-colors cursor-pointer"
+            >
+              {t.close}
+            </button>
+          </div>
         </div>
       </div>
     </div>

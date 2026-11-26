@@ -1,7 +1,7 @@
 import type { PagesFunction } from '../types';
 
 export const onRequestGet: PagesFunction = async (context) => {
-  const cacheKey = 'portal:services:v1';
+  const cacheKey = 'portal:services:v2';
 
   if (context.env.PORTAL_KV) {
     try {

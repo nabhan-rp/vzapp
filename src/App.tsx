@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Auth0Provider, useAuth0, type AppState } from '@auth0/auth0-react';
 import { AppHubDashboard } from './components/AppHubDashboard';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { Footer } from './components/Footer';
@@ -6,20 +7,31 @@ import { HeroSearch } from './components/HeroSearch';
 import { ServiceModal } from './components/ServiceModal';
 import { SsoModal } from './components/SsoModal';
 import { TopBar } from './components/TopBar';
+import { getAuth0Config, isSafeReturnPath, type Auth0PortalConfig } from './config/auth0';
 import type { VzService } from './data/services';
 import { useHubLauncherState } from './hooks/useHubLauncherState';
 import { useHubMode, type HubMode } from './hooks/useHubMode';
 import { useLanguage } from './hooks/useLanguage';
-import { usePathRouter } from './hooks/usePathRouter';
-import { useSsoSession } from './hooks/useSsoSession';
 import { useTheme } from './hooks/useTheme';
 
-export default function App() {
+interface AppShellProps {
+  hubMode: HubMode;
+  isProductionHost: boolean;
+  activeDomain: string;
+  auth0Config: Auth0PortalConfig;
+  onSelectHubMode: (mode: HubMode) => void;
+}
+
+function AppShell({
+  hubMode,
+  isProductionHost,
+  activeDomain,
+  auth0Config,
+  onSelectHubMode,
+}: AppShellProps) {
   const { theme, setTheme } = useTheme();
   const { lang, setLang } = useLanguage();
-  const { session, age, isVerifiedAdult21, signIn, signOut } = useSsoSession();
-  const { route, navigate } = usePathRouter();
-  const { hubMode, setHubMode, activeDomain } = useHubMode();
+  const { isLoading: isAuthLoading, isAuthenticated, user, error: authError } = useAuth0();
   const {
     pinnedIds,
     recentLaunches,
@@ -34,22 +46,12 @@ export default function App() {
   const [ssoOpen, setSsoOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
-  // Sync /play and /apps path navigation to hubMode
+  // Open Account modal automatically if Auth0 returns a callback error so the user sees clear feedback
   useEffect(() => {
-    if (route.pathname === '/play') {
-      setHubMode('play');
-    } else if (route.pathname === '/apps') {
-      setHubMode('app');
+    if (authError) {
+      setSsoOpen(true);
     }
-  }, [route.pathname, setHubMode]);
-
-  const handleSelectHubMode = useCallback(
-    (nextMode: HubMode) => {
-      setHubMode(nextMode);
-      navigate(nextMode === 'play' ? '/play' : '/apps');
-    },
-    [setHubMode, navigate]
-  );
+  }, [authError]);
 
   // Global Cmd/Ctrl+K listener for Command Palette
   useEffect(() => {
@@ -78,9 +80,11 @@ export default function App() {
 
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (canonical) {
-      canonical.href = `https://${activeDomain}${route.pathname === '/' ? '/' : route.pathname}`;
+      canonical.href = `https://${activeDomain}/`;
     }
-  }, [route.pathname, lang, hubMode, activeDomain]);
+  }, [lang, hubMode, activeDomain]);
+
+  const userDisplayName = user?.name || user?.nickname || user?.email || 'VZ Member';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-slate-900 dark:bg-[#0B0D11] dark:text-slate-100">
@@ -90,12 +94,12 @@ export default function App() {
         theme={theme}
         onChangeTheme={setTheme}
         hubMode={hubMode}
-        onSelectHubMode={handleSelectHubMode}
+        isProductionHost={isProductionHost}
+        onSelectHubMode={onSelectHubMode}
         activeDomain={activeDomain}
-        route={route}
-        isAuthenticated={session.isAuthenticated}
-        username={session.username}
-        onNavigate={navigate}
+        isAuthLoading={isAuthLoading}
+        isAuthenticated={isAuthenticated}
+        userDisplayName={userDisplayName}
         onRecordLaunch={recordLaunch}
         onOpenSso={() => setSsoOpen(true)}
       />
@@ -107,7 +111,8 @@ export default function App() {
           theme={theme}
           onChangeTheme={setTheme}
           hubMode={hubMode}
-          onSelectHubMode={handleSelectHubMode}
+          isProductionHost={isProductionHost}
+          onSelectHubMode={onSelectHubMode}
           activeDomain={activeDomain}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
@@ -142,7 +147,7 @@ export default function App() {
         isPinned={isPinned}
         onTogglePin={togglePin}
         onRecordLaunch={recordLaunch}
-        onSelectHubMode={handleSelectHubMode}
+        onSelectHubMode={onSelectHubMode}
         onSelectService={setSelectedService}
         onOpenSso={() => setSsoOpen(true)}
         onClose={() => setPaletteOpen(false)}
@@ -157,13 +162,44 @@ export default function App() {
       <SsoModal
         isOpen={ssoOpen}
         lang={lang}
-        session={session}
-        age={age}
-        isVerifiedAdult21={isVerifiedAdult21}
-        onSignIn={signIn}
-        onSignOut={signOut}
+        activeDomain={activeDomain}
+        auth0Domain={auth0Config.domain}
+        accountPortalUrl={auth0Config.accountPortalUrl}
         onClose={() => setSsoOpen(false)}
       />
     </div>
+  );
+}
+
+export default function App() {
+  const { hubMode, switchHub, isProductionHost, activeDomain } = useHubMode();
+
+  const auth0Config = useMemo(() => getAuth0Config(hubMode), [hubMode]);
+
+  const handleRedirectCallback = useCallback((appState?: AppState) => {
+    if (typeof window === 'undefined') return;
+    const targetPath = isSafeReturnPath(appState?.returnTo) ? appState.returnTo : '/';
+    window.history.replaceState({}, document.title, targetPath);
+  }, []);
+
+  return (
+    <Auth0Provider
+      key={`${hubMode}:${auth0Config.clientId}`}
+      domain={auth0Config.domain}
+      clientId={auth0Config.clientId}
+      authorizationParams={{
+        redirect_uri: auth0Config.redirectUri,
+      }}
+      cacheLocation="memory"
+      onRedirectCallback={handleRedirectCallback}
+    >
+      <AppShell
+        hubMode={hubMode}
+        isProductionHost={isProductionHost}
+        activeDomain={activeDomain}
+        auth0Config={auth0Config}
+        onSelectHubMode={switchHub}
+      />
+    </Auth0Provider>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 import {
   GAMES_DASHBOARD_URL,
-  HUB_CATALOG,
   MAIN_PORTAL_URL,
+  getCatalogForMode,
   hubItemToServiceSpec,
   type HubAppItem,
 } from '../data/hubCatalog';
@@ -68,14 +68,24 @@ export function CommandPaletteModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const t = UI_COPY[lang];
 
+  const scopedCatalog = useMemo(() => getCatalogForMode(hubMode), [hubMode]);
+
   useEffect(() => {
     if (!isOpen) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     setQuery('');
     setActiveIndex(0);
     const frame = window.requestAnimationFrame(() => {
       inputRef.current?.focus();
     });
-    return () => window.cancelAnimationFrame(frame);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.cancelAnimationFrame(frame);
+    };
   }, [isOpen]);
 
   const results = useMemo<PaletteActionItem[]>(() => {
@@ -89,8 +99,8 @@ export function CommandPaletteModal({
         meta: hubMode === 'app' ? 'play.vz.gay' : 'app.vz.gay',
         icon: hubMode === 'app' ? 'play' : 'app',
         run: () => {
-          onSelectHubMode(hubMode === 'app' ? 'play' : 'app');
           onClose();
+          onSelectHubMode(hubMode === 'app' ? 'play' : 'app');
         },
       },
       {
@@ -131,27 +141,24 @@ export function CommandPaletteModal({
       },
     ];
 
-    const matchedApps = HUB_CATALOG.filter((item) => {
-      if (!q) return true;
-      const haystack = [
-        item.name[lang],
-        item.primaryDomain,
-        ...(item.altDomains ?? []),
-        item.shortType[lang],
-        item.description[lang],
-      ]
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(q);
-    })
+    const matchedApps = scopedCatalog
+      .filter((item) => {
+        if (!q) return true;
+        const haystack = [
+          item.name[lang],
+          item.primaryDomain,
+          ...(item.altDomains ?? []),
+          item.shortType[lang],
+          item.description[lang],
+        ]
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(q);
+      })
       .sort((a, b) => {
         const aPin = isPinned(a.id) ? 1 : 0;
         const bPin = isPinned(b.id) ? 1 : 0;
         if (aPin !== bPin) return bPin - aPin;
-
-        const aModeFit = hubMode === 'play' ? (a.playOnly ? 1 : 0) : !a.playOnly ? 1 : 0;
-        const bModeFit = hubMode === 'play' ? (b.playOnly ? 1 : 0) : !b.playOnly ? 1 : 0;
-        if (aModeFit !== bModeFit) return bModeFit - aModeFit;
 
         const aLive = a.status === 'live' ? 1 : 0;
         const bLive = b.status === 'live' ? 1 : 0;
@@ -176,6 +183,7 @@ export function CommandPaletteModal({
   }, [
     query,
     hubMode,
+    scopedCatalog,
     lang,
     isPinned,
     t.hub.palette,
@@ -191,23 +199,26 @@ export function CommandPaletteModal({
     }
   }, [activeIndex, results.length]);
 
-  const executeEntry = (entry: PaletteActionItem) => {
-    if (entry.kind === 'command') {
-      entry.run();
-      return;
-    }
+  const executeEntry = useCallback(
+    (entry: PaletteActionItem) => {
+      if (entry.kind === 'command') {
+        entry.run();
+        return;
+      }
 
-    const { item } = entry;
-    if (item.status === 'live' || item.openInNewWindowEvenInDev) {
-      onRecordLaunch(item.id);
-      window.open(item.launchUrl, '_blank', 'noopener,noreferrer');
+      const { item } = entry;
+      if (item.status === 'live' || item.openInNewWindowEvenInDev) {
+        onRecordLaunch(item.id);
+        window.open(item.launchUrl, '_blank', 'noopener,noreferrer');
+        onClose();
+        return;
+      }
+
       onClose();
-      return;
-    }
-
-    onClose();
-    onSelectService(hubItemToServiceSpec(item));
-  };
+      onSelectService(hubItemToServiceSpec(item));
+    },
+    [onRecordLaunch, onClose, onSelectService]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -238,7 +249,7 @@ export function CommandPaletteModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  });
+  }, [isOpen, results, activeIndex, executeEntry, onClose]);
 
   if (!isOpen) return null;
 
@@ -426,7 +437,7 @@ export function CommandPaletteModal({
             <span>Enter {t.hub.palette.hintLaunch}</span>
             <span>Esc {t.hub.palette.hintClose}</span>
           </div>
-          <span className="font-mono text-[11px] tabular-nums">{HUB_CATALOG.length} items</span>
+          <span className="font-mono text-[11px] tabular-nums">{scopedCatalog.length} items</span>
         </div>
       </div>
     </div>

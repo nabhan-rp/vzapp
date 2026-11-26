@@ -14,8 +14,7 @@ import {
 } from 'lucide-react';
 import { GAMES_DASHBOARD_URL, MAIN_PORTAL_URL } from '../data/hubCatalog';
 import { UI_COPY, type Language } from '../data/i18n';
-import type { HubMode } from '../hooks/useHubMode';
-import type { ParsedRoute } from '../hooks/usePathRouter';
+import { APP_HUB_URL, PLAY_HUB_URL, type HubMode } from '../hooks/useHubMode';
 import type { ThemePreference } from '../hooks/useTheme';
 
 interface TopBarProps {
@@ -24,12 +23,12 @@ interface TopBarProps {
   theme: ThemePreference;
   onChangeTheme: (theme: ThemePreference) => void;
   hubMode: HubMode;
+  isProductionHost: boolean;
   onSelectHubMode: (mode: HubMode) => void;
   activeDomain: string;
-  route: ParsedRoute;
+  isAuthLoading: boolean;
   isAuthenticated: boolean;
-  username: string;
-  onNavigate: (to: string) => void;
+  userDisplayName: string;
   onRecordLaunch: (id: string) => void;
   onOpenSso: () => void;
 }
@@ -40,12 +39,12 @@ export function TopBar({
   theme,
   onChangeTheme,
   hubMode,
+  isProductionHost,
   onSelectHubMode,
   activeDomain,
-  route,
+  isAuthLoading,
   isAuthenticated,
-  username,
-  onNavigate,
+  userDisplayName,
   onRecordLaunch,
   onOpenSso,
 }: TopBarProps) {
@@ -55,7 +54,7 @@ export function TopBar({
 
   useEffect(() => {
     setDrawerOpen(false);
-  }, [route.pathname, hubMode]);
+  }, [hubMode]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -76,13 +75,20 @@ export function TopBar({
     };
   }, [drawerOpen]);
 
-  const handleModeClick = (e: MouseEvent<HTMLAnchorElement>, mode: HubMode) => {
+  const handlePortalLinkClick = (e: MouseEvent<HTMLAnchorElement>, targetMode: HubMode) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
       return;
     }
+
+    // On production (*.vz.gay), let the browser navigate directly to the sibling domain (app.vz.gay <-> play.vz.gay)
+    if (isProductionHost && targetMode !== hubMode) {
+      setDrawerOpen(false);
+      return;
+    }
+
     e.preventDefault();
     setDrawerOpen(false);
-    onSelectHubMode(mode);
+    onSelectHubMode(targetMode);
   };
 
   const handleBrandClick = (e: MouseEvent<HTMLAnchorElement>) => {
@@ -91,8 +97,14 @@ export function TopBar({
     }
     e.preventDefault();
     setDrawerOpen(false);
-    onNavigate('/');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const authButtonLabel = isAuthLoading
+    ? navCopy.loadingAuth
+    : isAuthenticated
+      ? userDisplayName
+      : navCopy.signIn;
 
   return (
     <>
@@ -100,7 +112,7 @@ export function TopBar({
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
           {/* Zone 1: Single text element wordmark */}
           <a
-            href="/"
+            href={hubMode === 'play' ? PLAY_HUB_URL : APP_HUB_URL}
             onClick={handleBrandClick}
             className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-sm"
           >
@@ -113,8 +125,8 @@ export function TopBar({
             className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300"
           >
             <a
-              href="/apps"
-              onClick={(e) => handleModeClick(e, 'app')}
+              href={APP_HUB_URL}
+              onClick={(e) => handlePortalLinkClick(e, 'app')}
               aria-current={hubMode === 'app' ? 'page' : undefined}
               className={`transition-colors duration-150 whitespace-nowrap shrink-0 underline-offset-8 ${
                 hubMode === 'app'
@@ -126,8 +138,8 @@ export function TopBar({
             </a>
 
             <a
-              href="/play"
-              onClick={(e) => handleModeClick(e, 'play')}
+              href={PLAY_HUB_URL}
+              onClick={(e) => handlePortalLinkClick(e, 'play')}
               aria-current={hubMode === 'play' ? 'page' : undefined}
               className={`transition-colors duration-150 whitespace-nowrap shrink-0 underline-offset-8 ${
                 hubMode === 'play'
@@ -163,9 +175,9 @@ export function TopBar({
             <button
               type="button"
               onClick={onOpenSso}
-              className="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 max-w-[155px] sm:max-w-[190px] truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0B0D11] cursor-pointer"
+              className="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 max-w-[160px] sm:max-w-[200px] truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0B0D11] cursor-pointer"
             >
-              {isAuthenticated ? `${navCopy.signedInPrefix} ${username}` : navCopy.signIn}
+              {authButtonLabel}
             </button>
 
             <button
@@ -231,36 +243,30 @@ export function TopBar({
                   {lang === 'id' ? 'Pilih Portal' : 'Switch Portal'}
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#171B24] border border-slate-200/80 dark:border-[#242A38]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectHubMode('app');
-                      setDrawerOpen(false);
-                    }}
-                    aria-pressed={hubMode === 'app'}
-                    className={`py-2 font-mono text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  <a
+                    href={APP_HUB_URL}
+                    onClick={(e) => handlePortalLinkClick(e, 'app')}
+                    aria-current={hubMode === 'app' ? 'page' : undefined}
+                    className={`py-2 text-center font-mono text-xs font-semibold rounded-lg transition-colors ${
                       hubMode === 'app'
                         ? 'bg-white dark:bg-[#242A37] text-blue-600 dark:text-blue-400 shadow-xs'
                         : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     app.vz.gay
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectHubMode('play');
-                      setDrawerOpen(false);
-                    }}
-                    aria-pressed={hubMode === 'play'}
-                    className={`py-2 font-mono text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  </a>
+                  <a
+                    href={PLAY_HUB_URL}
+                    onClick={(e) => handlePortalLinkClick(e, 'play')}
+                    aria-current={hubMode === 'play' ? 'page' : undefined}
+                    className={`py-2 text-center font-mono text-xs font-semibold rounded-lg transition-colors ${
                       hubMode === 'play'
                         ? 'bg-white dark:bg-[#242A37] text-blue-600 dark:text-blue-400 shadow-xs'
                         : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     play.vz.gay
-                  </button>
+                  </a>
                 </div>
               </div>
 
@@ -273,8 +279,8 @@ export function TopBar({
 
                 <nav className="space-y-1">
                   <a
-                    href="/apps"
-                    onClick={(e) => handleModeClick(e, 'app')}
+                    href={APP_HUB_URL}
+                    onClick={(e) => handlePortalLinkClick(e, 'app')}
                     className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                       hubMode === 'app'
                         ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold'
@@ -286,8 +292,8 @@ export function TopBar({
                   </a>
 
                   <a
-                    href="/play"
-                    onClick={(e) => handleModeClick(e, 'play')}
+                    href={PLAY_HUB_URL}
+                    onClick={(e) => handlePortalLinkClick(e, 'play')}
                     className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                       hubMode === 'play'
                         ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold'
@@ -425,12 +431,8 @@ export function TopBar({
                 }}
                 className="w-full py-2.5 px-4 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 rounded-xl transition-colors cursor-pointer"
               >
-                <ShieldCheck className="w-4 h-4" />
-                <span>
-                  {isAuthenticated
-                    ? `${navCopy.signedInPrefix} ${username}`
-                    : navCopy.signIn}
-                </span>
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span className="truncate">{authButtonLabel}</span>
               </button>
             </div>
           </div>

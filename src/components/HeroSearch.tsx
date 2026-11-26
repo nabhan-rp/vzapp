@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type FormEvent, type MouseEvent } from 'react';
 import {
   ArrowUpRight,
   Command,
@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { GAMES_DASHBOARD_URL } from '../data/hubCatalog';
 import { UI_COPY, type Language } from '../data/i18n';
-import type { HubMode } from '../hooks/useHubMode';
+import { APP_HUB_URL, PLAY_HUB_URL, type HubMode } from '../hooks/useHubMode';
 import type { ThemePreference } from '../hooks/useTheme';
 
 interface HeroSearchProps {
@@ -21,6 +21,7 @@ interface HeroSearchProps {
   theme: ThemePreference;
   onChangeTheme: (theme: ThemePreference) => void;
   hubMode: HubMode;
+  isProductionHost: boolean;
   onSelectHubMode: (mode: HubMode) => void;
   activeDomain: string;
   searchQuery: string;
@@ -62,6 +63,7 @@ export function HeroSearch({
   theme,
   onChangeTheme,
   hubMode,
+  isProductionHost,
   onSelectHubMode,
   activeDomain,
   searchQuery,
@@ -87,6 +89,29 @@ export function HeroSearch({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const handlePortalLinkClick = (e: MouseEvent<HTMLAnchorElement>, targetMode: HubMode) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    if (isProductionHost && targetMode !== hubMode) {
+      return;
+    }
+    e.preventDefault();
+    onSelectHubMode(targetMode);
+  };
+
+  const handleSearchSubmit = (e: FormEvent<HTMLFormElement>) => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      e.preventDefault();
+      inputRef.current?.focus();
+      return;
+    }
+    if (trimmed !== searchQuery) {
+      onSearchQueryChange(trimmed);
+    }
+  };
+
   const shortcuts = hubMode === 'play' ? PLAY_SHORTCUTS : APP_SHORTCUTS;
   const heroTitle = hubMode === 'play' ? t.hub.modePlayTitle : t.hub.modeAppTitle;
   const heroSubtitle = hubMode === 'play' ? t.hub.modePlaySubtitle : t.hub.modeAppSubtitle;
@@ -99,18 +124,18 @@ export function HeroSearch({
       className="border-b border-slate-200 dark:border-[#232732] bg-white dark:bg-[#101319]"
     >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-4 sm:pt-5 pb-8 sm:pb-12">
-        {/* Workspace Utility Row: Portal Switcher + Language (ID/EN) + Theme */}
+        {/* Workspace Utility Row: Cross-Domain Portal Switcher + Language (ID/EN) + Theme */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-7 border-b border-slate-100 dark:border-[#1D212B]">
           <div
-            role="group"
+            role="navigation"
             aria-label={lang === 'id' ? 'Pilih Portal' : 'Switch Portal'}
             className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-[#191D26] border border-slate-200/80 dark:border-[#262B38]"
           >
-            <button
-              type="button"
-              onClick={() => onSelectHubMode('app')}
-              aria-pressed={hubMode === 'app'}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+            <a
+              href={APP_HUB_URL}
+              onClick={(e) => handlePortalLinkClick(e, 'app')}
+              aria-current={hubMode === 'app' ? 'page' : undefined}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 ${
                 hubMode === 'app'
                   ? 'bg-white dark:bg-[#242A37] text-blue-600 dark:text-blue-400 shadow-xs font-semibold'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -118,12 +143,12 @@ export function HeroSearch({
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>app.vz.gay</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectHubMode('play')}
-              aria-pressed={hubMode === 'play'}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+            </a>
+            <a
+              href={PLAY_HUB_URL}
+              onClick={(e) => handlePortalLinkClick(e, 'play')}
+              aria-current={hubMode === 'play' ? 'page' : undefined}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 ${
                 hubMode === 'play'
                   ? 'bg-white dark:bg-[#242A37] text-blue-600 dark:text-blue-400 shadow-xs font-semibold'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -131,7 +156,7 @@ export function HeroSearch({
             >
               <Gamepad2 className="w-3.5 h-3.5" />
               <span>play.vz.gay</span>
-            </button>
+            </a>
           </div>
 
           <div className="hidden md:flex items-center gap-2.5">
@@ -234,6 +259,7 @@ export function HeroSearch({
             method="GET"
             target="_blank"
             rel="noopener noreferrer"
+            onSubmit={handleSearchSubmit}
             className="mt-6 sm:mt-7"
           >
             <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 rounded-xl bg-[#FAFAFA] dark:bg-[#0B0D11] border border-slate-300 dark:border-[#2A303E] focus-within:border-blue-600 dark:focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-600/15 transition-all duration-150">
@@ -282,7 +308,7 @@ export function HeroSearch({
           </form>
         </div>
 
-        {/* Quick-Launch Strip strictly scoped to *.app.vz.gay, custom-domain apps, and (in Play mode) *.game.vz.gay + games.vz.gay */}
+        {/* Quick-Launch Strip */}
         <div className="mt-7 sm:mt-9 pt-5 border-t border-slate-200/80 dark:border-[#232732] flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-5 gap-y-2 text-xs sm:text-sm">
           <span className="text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap shrink-0">
             {t.hub.quickLaunchLabel}

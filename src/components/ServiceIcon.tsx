@@ -165,5 +165,7 @@ export function ServiceIcon({ name, className = 'w-5 h-5' }: ServiceIconProps) {
       return <MessagesSquare className={className} />;
     case 'shield-alert':
       return <ShieldAlert className={className} />;
+    default:
+      return <LayoutGrid className={className} />;
   }
 }

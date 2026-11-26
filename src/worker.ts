@@ -44,7 +44,7 @@ type HubDomainMode = 'app' | 'play';
 
 function resolveHubMode(hostname: string): HubDomainMode {
   const host = hostname.toLowerCase().split(':')[0];
-  if (host === 'play.vz.gay' || host.startsWith('play.')) {
+  if (host === 'play.vz.gay' || host.endsWith('.play.vz.gay')) {
     return 'play';
   }
   return 'app';
@@ -222,16 +222,16 @@ async function handleApiRedirects(env: WorkerEnv): Promise<Response> {
     JSON.stringify({
       redirects: [
         {
-          id: 'redir-kaca-blog',
-          source_host: 'kaca.blog',
-          target_url: 'https://go-blog.vz.gay',
-          service_id: 'go-blog',
+          id: 'redir-app-play',
+          source_host: 'app.vz.gay/play',
+          target_url: 'https://play.vz.gay/',
+          service_id: 'play-hub',
         },
         {
-          id: 'redir-blog-vz',
-          source_host: 'blog.vz.gay',
-          target_url: 'https://goblog.vz.gay',
-          service_id: 'go-blog',
+          id: 'redir-play-apps',
+          source_host: 'play.vz.gay/apps',
+          target_url: 'https://app.vz.gay/',
+          service_id: 'app-hub',
         },
       ],
     }),
@@ -274,11 +274,7 @@ function handleDynamicRobots(origin: string): Response {
 }
 
 function handleDynamicSitemap(origin: string): Response {
-  const routes = [
-    { path: '/', freq: 'weekly', priority: '1.0' },
-    { path: '/apps', freq: 'weekly', priority: '0.9' },
-    { path: '/play', freq: 'weekly', priority: '0.9' },
-  ];
+  const routes = [{ path: '/', freq: 'weekly', priority: '1.0' }];
   const urls = routes
     .map(
       (r) =>
@@ -300,8 +296,21 @@ export default {
     const url = new URL(request.url);
     const pathname = url.pathname;
     const host = request.headers.get('x-forwarded-host') || url.hostname;
+    const cleanHost = host.toLowerCase().split(':')[0];
     const mode = resolveHubMode(host);
     const origin = getCanonicalOrigin(mode, env, host);
+    const appDomain = env.APP_DOMAIN || 'app.vz.gay';
+    const playDomain = env.PLAY_DOMAIN || 'play.vz.gay';
+
+    // Redirect legacy /play or /apps paths to their dedicated domain root on production hosts
+    if (cleanHost === appDomain || cleanHost === playDomain) {
+      if ((pathname === '/play' || pathname === '/play/') && cleanHost !== playDomain) {
+        return Response.redirect(`https://${playDomain}/`, 302);
+      }
+      if ((pathname === '/apps' || pathname === '/apps/') && cleanHost !== appDomain) {
+        return Response.redirect(`https://${appDomain}/`, 302);
+      }
+    }
 
     // 1. Edge API Routes
     if (pathname === '/api/hub') {

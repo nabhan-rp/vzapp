@@ -21,16 +21,16 @@ export const onRequestGet: PagesFunction = async (context) => {
     JSON.stringify({
       redirects: [
         {
-          id: 'redir-kaca-blog',
-          source_host: 'kaca.blog',
-          target_url: 'https://go-blog.vz.gay',
-          service_id: 'go-blog',
+          id: 'redir-app-play',
+          source_host: 'app.vz.gay/play',
+          target_url: 'https://play.vz.gay/',
+          service_id: 'play-hub',
         },
         {
-          id: 'redir-blog-vz',
-          source_host: 'blog.vz.gay',
-          target_url: 'https://goblog.vz.gay',
-          service_id: 'go-blog',
+          id: 'redir-play-apps',
+          source_host: 'play.vz.gay/apps',
+          target_url: 'https://app.vz.gay/',
+          service_id: 'app-hub',
         },
       ],
     }),

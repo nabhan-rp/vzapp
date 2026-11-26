@@ -1,4 +1,2 @@
 User-agent: *
 Allow: /
-
-Sitemap: https://vz.gay/sitemap.xml
