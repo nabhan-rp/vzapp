@@ -1,45 +1,40 @@
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight,
   ArrowUpRight,
-  Briefcase,
-  ChevronRight,
   Clock,
   Gamepad2,
   Globe,
   Info,
-  LayoutGrid,
-  ShieldCheck,
   Star,
   Trash2,
 } from 'lucide-react';
 import {
-  HUB_CATALOG,
+  GAMES_DASHBOARD_URL,
+  MAIN_PORTAL_URL,
+  getCatalogForMode,
   hubItemToServiceSpec,
   type HubAppItem,
   type HubGroup,
 } from '../data/hubCatalog';
 import { UI_COPY, type Language } from '../data/i18n';
-import type { ServiceCategory, ServiceStatus, VzService } from '../data/services';
+import type { ServiceStatus, VzService } from '../data/services';
 import type { RecentLaunchEntry } from '../hooks/useHubLauncherState';
 import type { HubMode } from '../hooks/useHubMode';
 import { ServiceIcon } from './ServiceIcon';
 
-export type HubCategoryFilter = 'all' | HubGroup | Exclude<ServiceCategory, never>;
-export type HubStatusFilter = 'all' | ServiceStatus;
+export type HubCategoryFilter = 'all' | HubGroup;
+export type HubStatusFilter = 'all' | 'live' | 'development';
 
 interface AppHubDashboardProps {
   lang: Language;
   hubMode: HubMode;
   searchQuery: string;
-  isVerifiedAdult21: boolean;
   pinnedIds: string[];
   recentLaunches: RecentLaunchEntry[];
   isPinned: (id: string) => boolean;
   onTogglePin: (id: string) => void;
   onRecordLaunch: (id: string) => void;
   onClearRecent: () => void;
-  onNavigate: (to: string) => void;
   onSelectService: (service: VzService) => void;
 }
 
@@ -47,23 +42,31 @@ export function AppHubDashboard({
   lang,
   hubMode,
   searchQuery,
-  isVerifiedAdult21,
   pinnedIds,
   recentLaunches,
   isPinned,
   onTogglePin,
   onRecordLaunch,
   onClearRecent,
-  onNavigate,
   onSelectService,
 }: AppHubDashboardProps) {
   const t = UI_COPY[lang];
   const [categoryFilter, setCategoryFilter] = useState<HubCategoryFilter>('all');
   const [statusFilter, setStatusFilter] = useState<HubStatusFilter>('all');
 
-  const visibleCatalog = useMemo(() => {
-    return HUB_CATALOG.filter((item) => !item.ageRestricted || isVerifiedAdult21);
-  }, [isVerifiedAdult21]);
+  // Reset Play-only filters when switching back to app.vz.gay mode
+  useEffect(() => {
+    if (hubMode === 'app') {
+      if (categoryFilter === 'game_subdomain' || categoryFilter === 'games_dashboard') {
+        setCategoryFilter('all');
+      }
+      if (statusFilter === 'development') {
+        setStatusFilter('all');
+      }
+    }
+  }, [hubMode, categoryFilter, statusFilter]);
+
+  const visibleCatalog = useMemo(() => getCatalogForMode(hubMode), [hubMode]);
 
   const itemById = useMemo(() => {
     const map = new Map<string, HubAppItem>();
@@ -73,17 +76,7 @@ export function AppHubDashboard({
     return map;
   }, [visibleCatalog]);
 
-  const gameHubItem = itemById.get('game');
-
-  const featuredItems = useMemo(() => {
-    const picked = visibleCatalog.filter((item) =>
-      hubMode === 'play' ? item.featuredInPlay : item.featuredInApp
-    );
-    if (hubMode === 'play') {
-      return picked.filter((item) => item.id !== 'game');
-    }
-    return picked;
-  }, [visibleCatalog, hubMode]);
+  const gamesDashboardItem = itemById.get('games-dashboard');
 
   const pinnedItems = useMemo(
     () => pinnedIds.map((id) => itemById.get(id)).filter((x): x is HubAppItem => Boolean(x)),
@@ -105,11 +98,9 @@ export function AppHubDashboard({
 
   const matchesCategoryAndQuery = useMemo(() => {
     return visibleCatalog.filter((item) => {
-      const catMatch =
-        categoryFilter === 'all'
-          ? true
-          : item.hubGroup === categoryFilter || item.category === categoryFilter;
-      if (!catMatch) return false;
+      if (categoryFilter !== 'all' && item.hubGroup !== categoryFilter) {
+        return false;
+      }
 
       if (!normalizedQuery) return true;
       const haystack = [
@@ -129,17 +120,14 @@ export function AppHubDashboard({
   const statusCounts = useMemo(() => {
     let live = 0;
     let development = 0;
-    let comingSoon = 0;
     for (const item of matchesCategoryAndQuery) {
       if (item.status === 'live') live += 1;
       else if (item.status === 'development') development += 1;
-      else if (item.status === 'coming_soon') comingSoon += 1;
     }
     return {
       all: matchesCategoryAndQuery.length,
       live,
       development,
-      coming_soon: comingSoon,
     };
   }, [matchesCategoryAndQuery]);
 
@@ -149,16 +137,20 @@ export function AppHubDashboard({
         ? matchesCategoryAndQuery
         : matchesCategoryAndQuery.filter((item) => item.status === statusFilter);
 
-    // Order intelligently for active domain mode when no explicit search/filter narrows it
     return [...base].sort((a, b) => {
       if (hubMode === 'play') {
-        const aPlayPriority = a.id === 'game' ? 3 : a.hubGroup === 'games_play' ? 2 : 0;
-        const bPlayPriority = b.id === 'game' ? 3 : b.hubGroup === 'games_play' ? 2 : 0;
-        if (aPlayPriority !== bPlayPriority) return bPlayPriority - aPlayPriority;
+        const groupRank = (g: HubGroup) => {
+          if (g === 'game_subdomain') return 4;
+          if (g === 'games_dashboard') return 3;
+          if (g === 'app_subdomain') return 2;
+          return 1;
+        };
+        const diff = groupRank(b.hubGroup) - groupRank(a.hubGroup);
+        if (diff !== 0) return diff;
       } else {
-        const aAppPriority = a.hubGroup === 'apps_utilities' ? 2 : a.hubGroup === 'ai_code' ? 1 : 0;
-        const bAppPriority = b.hubGroup === 'apps_utilities' ? 2 : b.hubGroup === 'ai_code' ? 1 : 0;
-        if (aAppPriority !== bAppPriority) return bAppPriority - aAppPriority;
+        const groupRank = (g: HubGroup) => (g === 'app_subdomain' ? 2 : 1);
+        const diff = groupRank(b.hubGroup) - groupRank(a.hubGroup);
+        if (diff !== 0) return diff;
       }
 
       const rankStatus = (s: ServiceStatus) => (s === 'live' ? 2 : s === 'development' ? 1 : 0);
@@ -166,26 +158,35 @@ export function AppHubDashboard({
     });
   }, [matchesCategoryAndQuery, statusFilter, hubMode]);
 
-  const categoryTabs: { id: HubCategoryFilter; label: string }[] = [
-    { id: 'all', label: t.hub.categoryTabs.all },
-    { id: 'apps_utilities', label: t.hub.categoryTabs.apps_utilities },
-    { id: 'games_play', label: t.hub.categoryTabs.games_play },
-    { id: 'ai_code', label: t.hub.categoryTabs.ai_code },
-    { id: 'productivity', label: t.hub.categoryTabs.productivity },
-    { id: 'web_business', label: t.hub.categoryTabs.web_business },
-    { id: 'developer_cloud', label: t.hub.categoryTabs.developer_cloud },
-    { id: 'media_content', label: t.hub.categoryTabs.media_content },
-    { id: 'education', label: t.hub.categoryTabs.education },
-    { id: 'system_community', label: t.hub.categoryTabs.system_community },
-  ];
-
-  const handleRouteClick = (e: MouseEvent<HTMLAnchorElement>, path: string) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-      return;
+  const categoryTabs = useMemo<{ id: HubCategoryFilter; label: string }[]>(() => {
+    const base: { id: HubCategoryFilter; label: string }[] = [
+      { id: 'all', label: t.hub.categoryTabs.all },
+      { id: 'app_subdomain', label: t.hub.categoryTabs.app_subdomain },
+      { id: 'custom_domain', label: t.hub.categoryTabs.custom_domain },
+    ];
+    if (hubMode === 'play') {
+      base.push(
+        { id: 'game_subdomain', label: t.hub.categoryTabs.game_subdomain },
+        { id: 'games_dashboard', label: t.hub.categoryTabs.games_dashboard }
+      );
     }
-    e.preventDefault();
-    onNavigate(path);
-  };
+    return base;
+  }, [hubMode, t.hub.categoryTabs]);
+
+  const statusTabs = useMemo<{ id: HubStatusFilter; label: string; count: number }[]>(() => {
+    const tabs: { id: HubStatusFilter; label: string; count: number }[] = [
+      { id: 'all', label: t.hub.statusAll, count: statusCounts.all },
+      { id: 'live', label: t.hub.statusLive, count: statusCounts.live },
+    ];
+    if (hubMode === 'play') {
+      tabs.push({
+        id: 'development',
+        label: t.hub.statusDev,
+        count: statusCounts.development,
+      });
+    }
+    return tabs;
+  }, [hubMode, statusCounts, t.hub.statusAll, t.hub.statusLive, t.hub.statusDev]);
 
   const formatLaunchTime = (ts: number) => {
     try {
@@ -199,63 +200,27 @@ export function AppHubDashboard({
   };
 
   const getStatusLabel = (item: HubAppItem) => {
-    if (item.id === 'game' || item.status === 'development') {
-      return item.id === 'game' ? t.hub.gameBannerStatus : t.directory.statusLabels.development;
-    }
     if (item.status === 'live') return t.hub.statusLive;
+    if (item.status === 'development') return t.hub.gameBannerStatus;
     return t.directory.statusLabels.coming_soon;
   };
 
-  const routeCards = [
-    {
-      path: '/services',
-      icon: LayoutGrid,
-      title: lang === 'id' ? 'Direktori Lengkap' : 'Full Directory',
-      desc:
-        lang === 'id'
-          ? 'Seluruh layanan ekosistem dalam tampilan direktori terklasifikasi.'
-          : 'Browse every ecosystem platform grouped by category.',
-    },
-    {
-      path: '/desk',
-      icon: Briefcase,
-      title: 'VZ Desk (17 Apps)',
-      desc:
-        lang === 'id'
-          ? 'Suite produktivitas dokumen, spreadsheet, 3D, desain, dan komunikasi.'
-          : 'Productivity suite for docs, sheets, 3D, design, and chat.',
-    },
-    {
-      path: '/live-domains',
-      icon: Globe,
-      title: lang === 'id' ? 'Direktori Domain Klien' : 'Custom Domain Directory',
-      desc:
-        lang === 'id'
-          ? 'Daftar aplikasi aktif dan pilihan subdomain ekosistem vz.gay.'
-          : 'Live sub-apps spotlight and custom domain options across vz.gay.',
-    },
-    {
-      path: '/about',
-      icon: ShieldCheck,
-      title: lang === 'id' ? 'SSO & Mitra galbay' : 'SSO & galbay Partners',
-      desc:
-        lang === 'id'
-          ? 'Integrasi accounts.vz.gay, myaccount.vz.gay, dan jajanserver.com.'
-          : 'Auth0 SSO identity, account portal, and jajanserver.com.',
-    },
-  ];
+  const getLaunchCtaLabel = (item: HubAppItem) => {
+    if (item.openInNewWindowEvenInDev) return t.hub.openNewWindow;
+    if (item.hubGroup === 'game_subdomain') return t.hub.openGame;
+    return t.hub.openApp;
+  };
 
   return (
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-12">
-      {/* 1. Host-Specific Lead Section (play.vz.gay vs app.vz.gay) */}
-      {hubMode === 'play' ? (
-        <section className="space-y-6">
-          {/* Dedicated game.vz.gay (Under Development) Gateway Banner on Play Dashboard */}
+      {/* 1. Dedicated games.vz.gay Gateway Banner on play.vz.gay */}
+      {hubMode === 'play' && (
+        <section>
           <div className="p-6 sm:p-7 rounded-xl bg-white dark:bg-[#13161C] border border-slate-200 dark:border-[#232732] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="max-w-2xl space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 <span className="font-mono text-blue-600 dark:text-blue-400 font-medium">
-                  game.vz.gay
+                  games.vz.gay
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="font-medium text-amber-700 dark:text-amber-400">
@@ -275,10 +240,10 @@ export function AppHubDashboard({
             </div>
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">
-              {gameHubItem && (
+              {gamesDashboardItem && (
                 <button
                   type="button"
-                  onClick={() => onSelectService(hubItemToServiceSpec(gameHubItem))}
+                  onClick={() => onSelectService(hubItemToServiceSpec(gamesDashboardItem))}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-[#1C212C] dark:hover:bg-[#252C3B] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Info className="w-4 h-4" />
@@ -287,10 +252,10 @@ export function AppHubDashboard({
               )}
 
               <a
-                href="https://game.vz.gay"
+                href={GAMES_DASHBOARD_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => onRecordLaunch('game')}
+                onClick={() => onRecordLaunch('games-dashboard')}
                 className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 <Gamepad2 className="w-4 h-4" />
@@ -299,177 +264,11 @@ export function AppHubDashboard({
               </a>
             </div>
           </div>
-
-          {/* Featured Interactive Experiences on play.vz.gay */}
-          <div>
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-4 border-b border-slate-200 dark:border-[#232732]">
-              <div>
-                <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-                  {t.hub.featuredPlayTitle}
-                </h2>
-                <p className="mt-0.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                  {t.hub.featuredPlaySubtitle}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-              {featuredItems.map((item) => {
-                const pinned = isPinned(item.id);
-                return (
-                  <div
-                    key={item.id}
-                    className="p-5 rounded-xl bg-white dark:bg-[#13161C] border border-slate-200 dark:border-[#232732] hover:border-blue-500/50 dark:hover:border-blue-400/50 transition-colors flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                          <ServiceIcon name={item.iconName} className="w-4 h-4" />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onTogglePin(item.id)}
-                          aria-pressed={pinned}
-                          aria-label={pinned ? t.hub.unpinAction : t.hub.pinAction}
-                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                            pinned
-                              ? 'text-amber-500 hover:text-amber-600'
-                              : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                          }`}
-                        >
-                          <Star className={`w-4 h-4 ${pinned ? 'fill-current' : ''}`} />
-                        </button>
-                      </div>
-
-                      <h3 className="mt-3.5 font-display text-base font-semibold text-slate-900 dark:text-white">
-                        {item.name[lang]}
-                      </h3>
-                      <p className="mt-0.5 font-mono text-xs text-blue-600 dark:text-blue-400 truncate">
-                        {item.primaryDomain}
-                      </p>
-                      <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {item.description[lang]}
-                      </p>
-                    </div>
-
-                    <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-[#1E232D] flex items-center justify-between gap-2 text-xs">
-                      <a
-                        href={item.launchUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => onRecordLaunch(item.id)}
-                        className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                      >
-                        <span>{t.hub.openApp}</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => onSelectService(hubItemToServiceSpec(item))}
-                        className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white font-medium cursor-pointer"
-                      >
-                        {t.hub.viewSpecs}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      ) : (
-        /* app.vz.gay Spotlight */
-        <section>
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-slate-200 dark:border-[#232732]">
-            <div>
-              <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-                {t.hub.featuredAppTitle}
-              </h2>
-              <p className="mt-0.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                {t.hub.featuredAppSubtitle}
-              </p>
-            </div>
-            <a
-              href="https://game.vz.gay"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => onRecordLaunch('game')}
-              className="inline-flex items-center gap-1.5 font-mono text-xs text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap shrink-0"
-            >
-              <Gamepad2 className="w-3.5 h-3.5" />
-              <span>game.vz.gay ({t.hub.gameBannerStatus})</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </a>
-          </div>
-
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {featuredItems.slice(0, 6).map((item) => {
-              const pinned = isPinned(item.id);
-              return (
-                <div
-                  key={item.id}
-                  className="p-5 rounded-xl bg-white dark:bg-[#13161C] border border-slate-200 dark:border-[#232732] hover:border-blue-500/50 dark:hover:border-blue-400/50 transition-colors flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                        <ServiceIcon name={item.iconName} className="w-4 h-4" />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onTogglePin(item.id)}
-                        aria-pressed={pinned}
-                        aria-label={pinned ? t.hub.unpinAction : t.hub.pinAction}
-                        className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                          pinned
-                            ? 'text-amber-500 hover:text-amber-600'
-                            : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                        }`}
-                      >
-                        <Star className={`w-4 h-4 ${pinned ? 'fill-current' : ''}`} />
-                      </button>
-                    </div>
-
-                    <h3 className="mt-3.5 font-display text-base font-semibold text-slate-900 dark:text-white">
-                      {item.name[lang]}
-                    </h3>
-                    <p className="mt-0.5 font-mono text-xs text-blue-600 dark:text-blue-400 truncate">
-                      {item.primaryDomain}
-                    </p>
-                    <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {item.description[lang]}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-[#1E232D] flex items-center justify-between gap-2 text-xs">
-                    <a
-                      href={item.launchUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => onRecordLaunch(item.id)}
-                      className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                    >
-                      <span>{t.hub.openApp}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => onSelectService(hubItemToServiceSpec(item))}
-                      className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white font-medium cursor-pointer"
-                    >
-                      {t.hub.viewSpecs}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </section>
       )}
 
       {/* 2. Pinned Favorites & Recently Launched Shelf */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Pinned Apps */}
         <div
           className={`${
             recentItems.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'
@@ -493,70 +292,45 @@ export function AppHubDashboard({
             </p>
           ) : (
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {pinnedItems.map((item) => {
-                const opensExternal =
-                  item.status === 'live' || Boolean(item.openInNewWindowEvenInDev);
-                return (
-                  <div
-                    key={item.id}
-                    className="p-3.5 rounded-lg bg-[#FAFAFA] dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-3"
+              {pinnedItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="p-3.5 rounded-lg bg-[#FAFAFA] dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-3"
+                >
+                  <a
+                    href={item.launchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => onRecordLaunch(item.id)}
+                    className="flex-1 min-w-0 flex items-center gap-3 group"
                   >
-                    {opensExternal ? (
-                      <a
-                        href={item.launchUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => onRecordLaunch(item.id)}
-                        className="flex-1 min-w-0 flex items-center gap-3 group"
-                      >
-                        <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                          <ServiceIcon name={item.iconName} className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate">
-                            {item.name[lang]}
-                          </div>
-                          <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
-                            {item.primaryDomain}
-                          </div>
-                        </div>
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onSelectService(hubItemToServiceSpec(item))}
-                        className="flex-1 min-w-0 text-left flex items-center gap-3 group cursor-pointer"
-                      >
-                        <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-[#1B202B] text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">
-                          <ServiceIcon name={item.iconName} className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate">
-                            {item.name[lang]}
-                          </div>
-                          <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
-                            {item.primaryDomain}
-                          </div>
-                        </div>
-                      </button>
-                    )}
+                    <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                      <ServiceIcon name={item.iconName} className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate">
+                        {item.name[lang]}
+                      </div>
+                      <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {item.primaryDomain}
+                      </div>
+                    </div>
+                  </a>
 
-                    <button
-                      type="button"
-                      onClick={() => onTogglePin(item.id)}
-                      aria-label={t.hub.unpinAction}
-                      className="p-1.5 text-amber-500 hover:text-amber-600 rounded-md cursor-pointer shrink-0"
-                    >
-                      <Star className="w-4 h-4 fill-current" />
-                    </button>
-                  </div>
-                );
-              })}
+                  <button
+                    type="button"
+                    onClick={() => onTogglePin(item.id)}
+                    aria-label={t.hub.unpinAction}
+                    className="p-1.5 text-amber-500 hover:text-amber-600 rounded-md cursor-pointer shrink-0"
+                  >
+                    <Star className="w-4 h-4 fill-current" />
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>
 
-        {/* Recently Launched */}
         {recentItems.length > 0 && (
           <div className="lg:col-span-5 p-5 sm:p-6 rounded-xl bg-white dark:bg-[#13161C] border border-slate-200 dark:border-[#232732]">
             <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100 dark:border-[#1E232D]">
@@ -611,16 +385,16 @@ export function AppHubDashboard({
         )}
       </section>
 
-      {/* 3. Full Ecosystem App Catalog with Category & Status Filters */}
+      {/* 3. Focused Catalog Grid */}
       <section>
         <div className="pb-5 border-b border-slate-200 dark:border-[#232732] space-y-5">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="max-w-2xl">
               <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
-                {t.hub.catalogTitle}
+                {hubMode === 'play' ? t.hub.catalogTitlePlay : t.hub.catalogTitleApp}
               </h2>
               <p className="mt-1.5 text-sm sm:text-base text-slate-600 dark:text-slate-300">
-                {t.hub.catalogSubtitle}
+                {hubMode === 'play' ? t.hub.catalogSubtitlePlay : t.hub.catalogSubtitleApp}
               </p>
             </div>
 
@@ -630,14 +404,7 @@ export function AppHubDashboard({
               aria-label={t.hub.statusFilterLabel}
               className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#151922] border border-slate-200/80 dark:border-[#232732] self-start"
             >
-              {(
-                [
-                  { id: 'all', label: t.hub.statusAll, count: statusCounts.all },
-                  { id: 'live', label: t.hub.statusLive, count: statusCounts.live },
-                  { id: 'development', label: t.hub.statusDev, count: statusCounts.development },
-                  { id: 'coming_soon', label: t.hub.statusSoon, count: statusCounts.coming_soon },
-                ] as { id: HubStatusFilter; label: string; count: number }[]
-              ).map((tab) => {
+              {statusTabs.map((tab) => {
                 const active = statusFilter === tab.id;
                 return (
                   <button
@@ -661,10 +428,10 @@ export function AppHubDashboard({
             </div>
           </div>
 
-          {/* Mobile Category Dropdown */}
+          {/* Mobile Domain-Group Dropdown */}
           <div className="sm:hidden">
             <label htmlFor="hub-category-select" className="sr-only">
-              {t.hub.catalogTitle}
+              {hubMode === 'play' ? t.hub.catalogTitlePlay : t.hub.catalogTitleApp}
             </label>
             <select
               id="hub-category-select"
@@ -680,11 +447,11 @@ export function AppHubDashboard({
             </select>
           </div>
 
-          {/* Desktop Category Tabs */}
+          {/* Desktop Domain-Group Tabs */}
           <div
             role="tablist"
-            aria-label={t.hub.catalogTitle}
-            className="hidden sm:flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#151922] border border-slate-200/80 dark:border-[#232732]"
+            aria-label={hubMode === 'play' ? t.hub.catalogTitlePlay : t.hub.catalogTitleApp}
+            className="hidden sm:inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#151922] border border-slate-200/80 dark:border-[#232732]"
           >
             {categoryTabs.map((tab) => {
               const active = categoryFilter === tab.id;
@@ -746,7 +513,6 @@ export function AppHubDashboard({
             {filteredItems.map((item) => {
               const pinned = isPinned(item.id);
               const isLive = item.status === 'live';
-              const opensExternal = isLive || Boolean(item.openInNewWindowEvenInDev);
               const statusText = getStatusLabel(item);
 
               return (
@@ -786,20 +552,29 @@ export function AppHubDashboard({
                     </h3>
                     <p className="mt-0.5 font-mono text-xs text-blue-600 dark:text-blue-400 truncate">
                       {item.primaryDomain}
-                      {item.altDomains && item.altDomains.length > 0
-                        ? ` · ${item.altDomains[0]}`
-                        : ''}
                     </p>
+                    {item.altDomains && item.altDomains.length > 0 && (
+                      <p className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {lang === 'id' ? 'Mirror:' : 'Mirror:'}{' '}
+                        <a
+                          href={`https://${item.altDomains[0]}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => onRecordLaunch(item.id)}
+                          className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
+                        >
+                          {item.altDomains[0]}
+                        </a>
+                      </p>
+                    )}
 
                     {/* Zero-pill unboxed metadata */}
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                       <span
                         className={`font-medium ${
-                          item.status === 'live'
+                          isLive
                             ? 'text-emerald-700 dark:text-emerald-400'
-                            : item.status === 'coming_soon'
-                              ? 'text-violet-700 dark:text-violet-400'
-                              : 'text-amber-700 dark:text-amber-400'
+                            : 'text-amber-700 dark:text-amber-400'
                         }`}
                       >
                         {statusText}
@@ -814,39 +589,24 @@ export function AppHubDashboard({
                   </div>
 
                   <div className="mt-5 pt-4 border-t border-slate-100 dark:border-[#1E232D] flex items-center justify-between gap-3 text-xs">
-                    {opensExternal ? (
-                      <a
-                        href={item.launchUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => onRecordLaunch(item.id)}
-                        className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
-                      >
-                        <span>
-                          {item.openInNewWindowEvenInDev ? t.hub.openNewWindow : t.hub.openApp}
-                        </span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onSelectService(hubItemToServiceSpec(item))}
-                        className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        <span>{t.directory.viewDetails}</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                    <a
+                      href={item.launchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => onRecordLaunch(item.id)}
+                      className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
+                    >
+                      <span>{getLaunchCtaLabel(item)}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </a>
 
-                    {opensExternal && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectService(hubItemToServiceSpec(item))}
-                        className="font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        {t.hub.viewSpecs}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => onSelectService(hubItemToServiceSpec(item))}
+                      className="font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {t.hub.viewSpecs}
+                    </button>
                   </div>
                 </article>
               );
@@ -855,51 +615,82 @@ export function AppHubDashboard({
         )}
       </section>
 
-      {/* 4. Ecosystem Sub-Views Gateway */}
+      {/* 4. Ecosystem Gateways (vz.gay Main Portal + games.vz.gay Games Dashboard) */}
       <section className="pt-8 border-t border-slate-200 dark:border-[#232732]">
         <div className="max-w-2xl">
           <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-            {t.hub.routeGatewayTitle}
+            {t.hub.ecosystemBridgeTitle}
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            {t.hub.routeGatewaySubtitle}
+            {t.hub.ecosystemBridgeSubtitle}
           </p>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {routeCards.map((card) => {
-            const IconComponent = card.icon;
-            return (
-              <a
-                key={card.path}
-                href={card.path}
-                onClick={(e) => handleRouteClick(e, card.path)}
-                className="group p-5 rounded-xl bg-white dark:bg-[#13161C] border border-slate-200 dark:border-[#232732] hover:border-blue-500/60 dark:hover:border-blue-400/60 transition-colors flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-[#1C202B] text-slate-700 dark:text-slate-200 flex items-center justify-center">
-                      <IconComponent className="w-4 h-4" />
-                    </div>
-                    <span className="font-mono text-xs text-slate-400 dark:text-slate-500">
-                      {card.path}
-                    </span>
-                  </div>
-                  <h3 className="mt-3.5 font-display text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
-                    {card.title}
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {card.desc}
-                  </p>
+        <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <a
+            href={MAIN_PORTAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group p-5 sm:p-6 rounded-xl bg-white dark:bg-[#13161C] border border-slate-200 dark:border-[#232732] hover:border-blue-500/60 dark:hover:border-blue-400/60 transition-colors flex flex-col justify-between"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-[#1C202B] text-slate-700 dark:text-slate-200 flex items-center justify-center">
+                  <Globe className="w-4 h-4" />
                 </div>
+                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                  vz.gay
+                </span>
+              </div>
+              <h3 className="mt-3.5 font-display text-base font-semibold text-slate-900 dark:text-white">
+                {t.hub.mainPortalCardTitle}
+              </h3>
+              <p className="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {t.hub.mainPortalCardDesc}
+              </p>
+            </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-[#1E232D] flex items-center justify-between text-xs font-medium text-blue-600 dark:text-blue-400">
-                  <span>{card.path}</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-[#1E232D] flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
+              <span>{t.hub.mainPortalCardCta}</span>
+              <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+            </div>
+          </a>
+
+          <a
+            href={GAMES_DASHBOARD_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => onRecordLaunch('games-dashboard')}
+            className="group p-5 sm:p-6 rounded-xl bg-white dark:bg-[#13161C] border border-slate-200 dark:border-[#232732] hover:border-blue-500/60 dark:hover:border-blue-400/60 transition-colors flex flex-col justify-between"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <Gamepad2 className="w-4 h-4" />
                 </div>
-              </a>
-            );
-          })}
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="font-mono text-blue-600 dark:text-blue-400">games.vz.gay</span>
+                  <span className="text-slate-400" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="font-medium text-amber-700 dark:text-amber-400">
+                    {t.hub.gameBannerStatus}
+                  </span>
+                </div>
+              </div>
+              <h3 className="mt-3.5 font-display text-base font-semibold text-slate-900 dark:text-white">
+                {t.hub.gamesCardTitle}
+              </h3>
+              <p className="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {t.hub.gamesCardDesc}
+              </p>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-[#1E232D] flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
+              <span>{t.hub.gamesCardCta}</span>
+              <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+            </div>
+          </a>
         </div>
       </section>
     </div>

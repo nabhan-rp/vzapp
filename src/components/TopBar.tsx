@@ -1,8 +1,9 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import {
+  ArrowUpRight,
   ChevronRight,
+  Gamepad2,
   Globe,
-  Layers,
   LayoutGrid,
   Menu,
   Monitor,
@@ -11,11 +12,11 @@ import {
   Sun,
   X,
 } from 'lucide-react';
+import { GAMES_DASHBOARD_URL, MAIN_PORTAL_URL } from '../data/hubCatalog';
 import { UI_COPY, type Language } from '../data/i18n';
 import type { HubMode } from '../hooks/useHubMode';
 import type { ParsedRoute } from '../hooks/usePathRouter';
 import type { ThemePreference } from '../hooks/useTheme';
-import type { DirectoryFilter } from './ServiceDirectory';
 
 interface TopBarProps {
   lang: Language;
@@ -23,12 +24,13 @@ interface TopBarProps {
   theme: ThemePreference;
   onChangeTheme: (theme: ThemePreference) => void;
   hubMode: HubMode;
-  onChangeHubMode: (mode: HubMode) => void;
+  onSelectHubMode: (mode: HubMode) => void;
   activeDomain: string;
   route: ParsedRoute;
   isAuthenticated: boolean;
   username: string;
   onNavigate: (to: string) => void;
+  onRecordLaunch: (id: string) => void;
   onOpenSso: () => void;
 }
 
@@ -38,12 +40,13 @@ export function TopBar({
   theme,
   onChangeTheme,
   hubMode,
-  onChangeHubMode,
+  onSelectHubMode,
   activeDomain,
   route,
   isAuthenticated,
   username,
   onNavigate,
+  onRecordLaunch,
   onOpenSso,
 }: TopBarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -52,7 +55,7 @@ export function TopBar({
 
   useEffect(() => {
     setDrawerOpen(false);
-  }, [route.pathname]);
+  }, [route.pathname, hubMode]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -73,49 +76,23 @@ export function TopBar({
     };
   }, [drawerOpen]);
 
-  const handleLinkClick = (e: MouseEvent<HTMLAnchorElement>, path: string) => {
+  const handleModeClick = (e: MouseEvent<HTMLAnchorElement>, mode: HubMode) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
       return;
     }
     e.preventDefault();
     setDrawerOpen(false);
-    onNavigate(path);
+    onSelectHubMode(mode);
   };
 
-  const navItems: {
-    view: ParsedRoute['view'];
-    path: string;
-    label: string;
-  }[] = [
-    { view: 'home', path: '/', label: navCopy.hub },
-    { view: 'services', path: '/services', label: navCopy.services },
-    { view: 'desk', path: '/desk', label: navCopy.vzDesk },
-    { view: 'live_domains', path: '/live-domains', label: navCopy.liveApps },
-    { view: 'about', path: '/about', label: navCopy.infrastructure },
-  ];
-
-  const categoryRoutes: { filter: DirectoryFilter; path: string; label: string }[] = [
-    { filter: 'all', path: '/services', label: t.directory.tabs.all },
-    { filter: 'live', path: '/services/live', label: t.directory.tabs.live },
-    {
-      filter: 'productivity',
-      path: '/services/productivity',
-      label: t.directory.tabs.productivity,
-    },
-    { filter: 'web_business', path: '/services/web', label: t.directory.tabs.web_business },
-    {
-      filter: 'developer_cloud',
-      path: '/services/cloud',
-      label: t.directory.tabs.developer_cloud,
-    },
-    { filter: 'media_content', path: '/services/media', label: t.directory.tabs.media_content },
-    { filter: 'education', path: '/services/edu', label: t.directory.tabs.education },
-    {
-      filter: 'system_community',
-      path: '/services/system',
-      label: t.directory.tabs.system_community,
-    },
-  ];
+  const handleBrandClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    e.preventDefault();
+    setDrawerOpen(false);
+    onNavigate('/');
+  };
 
   return (
     <>
@@ -124,35 +101,61 @@ export function TopBar({
           {/* Zone 1: Single text element wordmark */}
           <a
             href="/"
-            onClick={(e) => handleLinkClick(e, '/')}
+            onClick={handleBrandClick}
             className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-sm"
           >
             {activeDomain}
           </a>
 
-          {/* Zone 2: 5 concise single-line text navigation links */}
+          {/* Zone 2: 4 concise single-line text navigation links */}
           <nav
             aria-label="Primary Navigation"
             className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300"
           >
-            {navItems.map((item) => {
-              const isActive = route.view === item.view;
-              return (
-                <a
-                  key={item.path}
-                  href={item.path}
-                  onClick={(e) => handleLinkClick(e, item.path)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`transition-colors duration-150 whitespace-nowrap shrink-0 underline-offset-8 ${
-                    isActive
-                      ? 'text-blue-600 dark:text-blue-400 underline font-semibold'
-                      : 'hover:text-slate-900 dark:hover:text-white hover:underline'
-                  }`}
-                >
-                  {item.label}
-                </a>
-              );
-            })}
+            <a
+              href="/apps"
+              onClick={(e) => handleModeClick(e, 'app')}
+              aria-current={hubMode === 'app' ? 'page' : undefined}
+              className={`transition-colors duration-150 whitespace-nowrap shrink-0 underline-offset-8 ${
+                hubMode === 'app'
+                  ? 'text-blue-600 dark:text-blue-400 underline font-semibold'
+                  : 'hover:text-slate-900 dark:hover:text-white hover:underline'
+              }`}
+            >
+              {navCopy.appHub}
+            </a>
+
+            <a
+              href="/play"
+              onClick={(e) => handleModeClick(e, 'play')}
+              aria-current={hubMode === 'play' ? 'page' : undefined}
+              className={`transition-colors duration-150 whitespace-nowrap shrink-0 underline-offset-8 ${
+                hubMode === 'play'
+                  ? 'text-blue-600 dark:text-blue-400 underline font-semibold'
+                  : 'hover:text-slate-900 dark:hover:text-white hover:underline'
+              }`}
+            >
+              {navCopy.playHub}
+            </a>
+
+            <a
+              href={GAMES_DASHBOARD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => onRecordLaunch('games-dashboard')}
+              className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-8 transition-colors duration-150 whitespace-nowrap shrink-0"
+            >
+              {navCopy.gamesPortal}
+            </a>
+
+            <a
+              href={MAIN_PORTAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-8 transition-colors duration-150 whitespace-nowrap shrink-0"
+            >
+              {navCopy.mainPortal}
+            </a>
           </nav>
 
           {/* Zone 3: 1 Primary CTA + Mobile Hamburger */}
@@ -231,8 +234,8 @@ export function TopBar({
                   <button
                     type="button"
                     onClick={() => {
-                      onChangeHubMode('app');
-                      onNavigate('/');
+                      onSelectHubMode('app');
+                      setDrawerOpen(false);
                     }}
                     aria-pressed={hubMode === 'app'}
                     className={`py-2 font-mono text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
@@ -246,8 +249,8 @@ export function TopBar({
                   <button
                     type="button"
                     onClick={() => {
-                      onChangeHubMode('play');
-                      onNavigate('/');
+                      onSelectHubMode('play');
+                      setDrawerOpen(false);
                     }}
                     aria-pressed={hubMode === 'play'}
                     className={`py-2 font-mono text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
@@ -261,62 +264,71 @@ export function TopBar({
                 </div>
               </div>
 
-              {/* Primary Navigation Routes */}
+              {/* Focused Navigation */}
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2.5">
                   <LayoutGrid className="w-3.5 h-3.5" />
-                  <span>{lang === 'id' ? 'Halaman Utama' : 'Main Pages'}</span>
+                  <span>{lang === 'id' ? 'Navigasi Hub' : 'Hub Navigation'}</span>
                 </div>
 
                 <nav className="space-y-1">
-                  {navItems.map((item) => {
-                    const isActive = route.view === item.view;
-                    return (
-                      <a
-                        key={item.path}
-                        href={item.path}
-                        onClick={(e) => handleLinkClick(e, item.path)}
-                        className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                          isActive
-                            ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold'
-                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#181C26]'
-                        }`}
-                      >
-                        <span>{item.label}</span>
-                        <ChevronRight className="w-4 h-4 opacity-60" />
-                      </a>
-                    );
-                  })}
+                  <a
+                    href="/apps"
+                    onClick={(e) => handleModeClick(e, 'app')}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                      hubMode === 'app'
+                        ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#181C26]'
+                    }`}
+                  >
+                    <span>{navCopy.appHub} (app.vz.gay)</span>
+                    <ChevronRight className="w-4 h-4 opacity-60" />
+                  </a>
+
+                  <a
+                    href="/play"
+                    onClick={(e) => handleModeClick(e, 'play')}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                      hubMode === 'play'
+                        ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#181C26]'
+                    }`}
+                  >
+                    <span>{navCopy.playHub} (play.vz.gay)</span>
+                    <ChevronRight className="w-4 h-4 opacity-60" />
+                  </a>
+
+                  <a
+                    href={GAMES_DASHBOARD_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      onRecordLaunch('games-dashboard');
+                      setDrawerOpen(false);
+                    }}
+                    className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#181C26] transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Gamepad2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <span>games.vz.gay</span>
+                    </span>
+                    <ArrowUpRight className="w-4 h-4 opacity-60" />
+                  </a>
+
+                  <a
+                    href={MAIN_PORTAL_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#181C26] transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Globe className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                      <span>{navCopy.mainPortal}</span>
+                    </span>
+                    <ArrowUpRight className="w-4 h-4 opacity-60" />
+                  </a>
                 </nav>
-              </div>
-
-              {/* Category Sub-Routes */}
-              <div className="pt-4 border-t border-slate-200 dark:border-[#232732]">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2.5">
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>{lang === 'id' ? 'Kategori Direktori' : 'Directory Categories'}</span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  {categoryRoutes.map((cat) => {
-                    const isCatActive =
-                      route.view === 'services' && route.filter === cat.filter;
-                    return (
-                      <a
-                        key={cat.path}
-                        href={cat.path}
-                        onClick={(e) => handleLinkClick(e, cat.path)}
-                        className={`px-3 py-2 rounded-lg text-xs font-medium transition-colors truncate ${
-                          isCatActive
-                            ? 'bg-blue-600 text-white font-semibold'
-                            : 'bg-slate-100 dark:bg-[#171B24] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-[#202634]'
-                        }`}
-                      >
-                        {cat.label}
-                      </a>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* Language & Theme Controls inside Mobile Drawer */}

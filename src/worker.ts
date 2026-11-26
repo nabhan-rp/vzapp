@@ -63,17 +63,17 @@ function buildHubSeoMetadata(mode: HubDomainMode, origin: string, pathname: stri
   const canonicalUrl = `${origin}${pathname === '/' ? '/' : pathname}`;
   if (mode === 'play') {
     return {
-      title: 'VZ Play — Pusat Game & Aplikasi Interaktif Ekosistem vz.gay',
+      title: 'VZ Play — Aplikasi & Game Interaktif (*.game.vz.gay & games.vz.gay)',
       description:
-        'Dasbor VZ Play (play.vz.gay): akses mini-game ekosistem vz.gay, aplikasi interaktif, serta gerbang menuju game.vz.gay (Under Development).',
+        'Dasbor VZ Play (play.vz.gay): jelajahi aplikasi *.app.vz.gay, domain kustom pilihan, game di *.game.vz.gay, serta gerbang menuju dasbor khusus games.vz.gay.',
       canonicalUrl,
       siteName: 'play.vz.gay',
     };
   }
   return {
-    title: 'VZ App Hub — Direktori & Peluncur Aplikasi Ekosistem vz.gay',
+    title: 'VZ App Hub — Aplikasi *.app.vz.gay & Domain Kustom',
     description:
-      'Portal App Hub terpadu (app.vz.gay): akses seluruh aplikasi utilitas, produktivitas, AI, dan layanan ekosistem vz.gay dalam satu dasbor.',
+      'Portal App Hub (app.vz.gay): akses aplikasi utilitas di bawah *.app.vz.gay bersama aplikasi web domain kustom pilihan dari ekosistem vz.gay.',
     canonicalUrl,
     siteName: 'app.vz.gay',
   };
@@ -133,7 +133,7 @@ async function handleApiHub(request: Request, env: WorkerEnv): Promise<Response>
       domains: {
         app: env.APP_DOMAIN || 'app.vz.gay',
         play: env.PLAY_DOMAIN || 'play.vz.gay',
-        game: env.GAME_DOMAIN || 'game.vz.gay',
+        games: env.GAME_DOMAIN || 'games.vz.gay',
         portal: 'vz.gay',
       },
     }),
@@ -278,11 +278,6 @@ function handleDynamicSitemap(origin: string): Response {
     { path: '/', freq: 'weekly', priority: '1.0' },
     { path: '/apps', freq: 'weekly', priority: '0.9' },
     { path: '/play', freq: 'weekly', priority: '0.9' },
-    { path: '/services', freq: 'weekly', priority: '0.9' },
-    { path: '/services/live', freq: 'weekly', priority: '0.9' },
-    { path: '/desk', freq: 'weekly', priority: '0.8' },
-    { path: '/live-domains', freq: 'weekly', priority: '0.8' },
-    { path: '/about', freq: 'monthly', priority: '0.7' },
   ];
   const urls = routes
     .map(

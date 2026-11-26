@@ -38,6 +38,10 @@ export function ServiceModal({ service, lang, onClose }: ServiceModalProps) {
   };
 
   const launchHref = service.launchUrl || `https://${service.primaryDomain}`;
+  const isGamesDashboard =
+    service.id === 'games-dashboard' || service.primaryDomain === 'games.vz.gay';
+  const showStatusNotice =
+    service.status === 'development' || service.status === 'coming_soon';
 
   return (
     <div
@@ -102,7 +106,6 @@ export function ServiceModal({ service, lang, onClose }: ServiceModalProps) {
             {service.description[lang]}
           </p>
 
-          {/* Compliance / Regional Restriction Notice (e.g., 21zone.vz.gay) */}
           {service.complianceNotice && (
             <div className="p-4 sm:p-5 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-900/60 space-y-3">
               <div className="flex items-center gap-2 text-amber-900 dark:text-amber-300">
@@ -119,19 +122,21 @@ export function ServiceModal({ service, lang, onClose }: ServiceModalProps) {
             </div>
           )}
 
-          <div
-            className={`p-4 rounded-xl border text-xs sm:text-sm leading-relaxed ${
-              service.status === 'coming_soon'
-                ? 'bg-violet-50/70 dark:bg-violet-950/25 border-violet-200 dark:border-violet-900/60 text-violet-950 dark:text-violet-200'
-                : 'bg-slate-50 dark:bg-[#0E1117] border-slate-200/80 dark:border-[#232732] text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {service.status === 'coming_soon'
-              ? t.serviceModal.comingSoonNotice
-              : t.serviceModal.devNotice}
-          </div>
+          {showStatusNotice && (
+            <div
+              className={`p-4 rounded-xl border text-xs sm:text-sm leading-relaxed ${
+                service.status === 'coming_soon'
+                  ? 'bg-violet-50/70 dark:bg-violet-950/25 border-violet-200 dark:border-violet-900/60 text-violet-950 dark:text-violet-200'
+                  : 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900/60 text-amber-950 dark:text-amber-200'
+              }`}
+            >
+              {service.status === 'coming_soon'
+                ? t.serviceModal.comingSoonNotice
+                : t.serviceModal.devNotice}
+            </div>
+          )}
 
-          {/* Primary & Alias Domains */}
+          {/* Primary & Mirror Domains */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="p-4 rounded-xl border border-slate-200 dark:border-[#232732]">
               <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -166,8 +171,19 @@ export function ServiceModal({ service, lang, onClose }: ServiceModalProps) {
                 <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   {t.serviceModal.altDomainsLabel}
                 </div>
-                <div className="mt-1.5 font-mono text-sm text-slate-900 dark:text-white">
-                  {service.altDomains.join(', ')}
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {service.altDomains.map((alt) => (
+                    <a
+                      key={alt}
+                      href={`https://${alt}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-mono text-sm text-blue-600 dark:text-blue-400 hover:underline break-all"
+                    >
+                      <span>{alt}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                    </a>
+                  ))}
                 </div>
               </div>
             )}
@@ -190,7 +206,7 @@ export function ServiceModal({ service, lang, onClose }: ServiceModalProps) {
             )}
           </div>
 
-          {/* Architecture & Privacy Notes */}
+          {/* Service Notes */}
           {service.architectureNotes && (
             <div>
               <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -202,7 +218,7 @@ export function ServiceModal({ service, lang, onClose }: ServiceModalProps) {
             </div>
           )}
 
-          {/* Structured Highlights (NurDB Studio, VZ Desk Modes, etc.) */}
+          {/* Structured Highlights */}
           {service.highlights && service.highlights.length > 0 && (
             <div>
               <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -226,7 +242,7 @@ export function ServiceModal({ service, lang, onClose }: ServiceModalProps) {
             </div>
           )}
 
-          {/* Client Domain Patterns */}
+          {/* Related Domain Patterns */}
           {service.clientDomainPatterns && service.clientDomainPatterns.length > 0 && (
             <div>
               <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -258,52 +274,6 @@ export function ServiceModal({ service, lang, onClose }: ServiceModalProps) {
               </div>
             </div>
           )}
-
-          {/* Live Sub-apps / Demos */}
-          {service.liveChildren && service.liveChildren.length > 0 && (
-            <div>
-              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                {t.serviceModal.liveChildrenLabel}
-              </h3>
-              <div className="mt-2 divide-y divide-slate-200 dark:divide-[#232732] rounded-xl border border-slate-200 dark:border-[#232732] bg-slate-50/50 dark:bg-[#0E1117]">
-                {service.liveChildren.map((child) => (
-                  <div
-                    key={child.domain}
-                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                  >
-                    <div>
-                      <div className="text-sm font-medium text-slate-900 dark:text-white">
-                        {child.name}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        {child.description[lang]}
-                      </div>
-                      {child.altDomain && (
-                        <a
-                          href={`https://${child.altDomain}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1 inline-block font-mono text-xs text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2"
-                        >
-                          {child.altDomain}
-                        </a>
-                      )}
-                    </div>
-
-                    <a
-                      href={`https://${child.domain}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
-                    >
-                      <span>{child.domain}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Footer Actions */}
@@ -322,7 +292,7 @@ export function ServiceModal({ service, lang, onClose }: ServiceModalProps) {
             className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             <span>
-              {service.id === 'game' ? t.serviceModal.openInNewWindow : t.serviceModal.launchLive}
+              {isGamesDashboard ? t.serviceModal.openInNewWindow : t.serviceModal.launchLive}
             </span>
             <ArrowUpRight className="w-4 h-4" />
           </a>

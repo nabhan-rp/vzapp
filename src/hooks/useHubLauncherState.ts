@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { HUB_CATALOG } from '../data/hubCatalog';
 
 export interface RecentLaunchEntry {
   id: string;
@@ -8,6 +9,7 @@ export interface RecentLaunchEntry {
 const PINNED_STORAGE_KEY = 'vz_hub_pinned_ids';
 const RECENT_STORAGE_KEY = 'vz_hub_recent_launches';
 const MAX_RECENT = 6;
+const VALID_CATALOG_IDS = new Set(HUB_CATALOG.map((item) => item.id));
 
 function readPinnedIds(): string[] {
   try {
@@ -15,7 +17,9 @@ function readPinnedIds(): string[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed.filter((id): id is string => typeof id === 'string');
+        return parsed.filter(
+          (id): id is string => typeof id === 'string' && VALID_CATALOG_IDS.has(id)
+        );
       }
     }
   } catch {
@@ -35,6 +39,7 @@ function readRecentLaunches(): RecentLaunchEntry[] {
             typeof entry === 'object' &&
             entry !== null &&
             typeof entry.id === 'string' &&
+            VALID_CATALOG_IDS.has(entry.id) &&
             typeof entry.launchedAt === 'number'
         );
       }

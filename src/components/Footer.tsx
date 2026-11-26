@@ -1,3 +1,4 @@
+import { GAMES_DASHBOARD_URL, MAIN_PORTAL_URL } from '../data/hubCatalog';
 import { UI_COPY, type Language } from '../data/i18n';
 
 interface FooterProps {
@@ -20,9 +21,7 @@ export function Footer({ lang, activeDomain, onOpenSso }: FooterProps) {
             <span aria-hidden="true">·</span>
             <span>{t.rights}</span>
           </div>
-          <p className="text-xs text-slate-400 dark:text-slate-500">
-            {t.umbrellaNote}
-          </p>
+          <p className="text-xs text-slate-400 dark:text-slate-500">{t.umbrellaNote}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-4 sm:gap-5">
@@ -43,28 +42,20 @@ export function Footer({ lang, activeDomain, onOpenSso }: FooterProps) {
             play.vz.gay
           </a>
           <a
-            href="https://game.vz.gay"
+            href={GAMES_DASHBOARD_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
           >
-            game.vz.gay
+            games.vz.gay
           </a>
           <a
-            href="https://search.vz.gay"
+            href={MAIN_PORTAL_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
           >
-            {t.searchLink}
-          </a>
-          <a
-            href="https://files.vz.gay"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
-          >
-            {t.filesLink}
+            {t.mainPortalLink}
           </a>
           <button
             type="button"
@@ -94,4 +85,3 @@ export function Footer({ lang, activeDomain, onOpenSso }: FooterProps) {
     </footer>
   );
 }
-

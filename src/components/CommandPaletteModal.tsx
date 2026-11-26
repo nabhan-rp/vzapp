@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
-  Briefcase,
   Gamepad2,
   Globe,
   LayoutGrid,
@@ -11,7 +10,13 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { HUB_CATALOG, hubItemToServiceSpec, type HubAppItem } from '../data/hubCatalog';
+import {
+  GAMES_DASHBOARD_URL,
+  HUB_CATALOG,
+  MAIN_PORTAL_URL,
+  hubItemToServiceSpec,
+  type HubAppItem,
+} from '../data/hubCatalog';
 import { UI_COPY, type Language } from '../data/i18n';
 import type { VzService } from '../data/services';
 import type { HubMode } from '../hooks/useHubMode';
@@ -21,12 +26,10 @@ interface CommandPaletteModalProps {
   isOpen: boolean;
   lang: Language;
   hubMode: HubMode;
-  isVerifiedAdult21: boolean;
   isPinned: (id: string) => boolean;
   onTogglePin: (id: string) => void;
   onRecordLaunch: (id: string) => void;
-  onChangeHubMode: (mode: HubMode) => void;
-  onNavigate: (to: string) => void;
+  onSelectHubMode: (mode: HubMode) => void;
   onSelectService: (svc: VzService) => void;
   onOpenSso: () => void;
   onClose: () => void;
@@ -38,7 +41,8 @@ type PaletteActionItem =
       id: string;
       label: string;
       meta: string;
-      icon: 'app' | 'play' | 'desk' | 'domains' | 'sso';
+      icon: 'app' | 'play' | 'games' | 'portal' | 'sso';
+      external?: boolean;
       run: () => void;
     }
   | {
@@ -51,12 +55,10 @@ export function CommandPaletteModal({
   isOpen,
   lang,
   hubMode,
-  isVerifiedAdult21,
   isPinned,
   onTogglePin,
   onRecordLaunch,
-  onChangeHubMode,
-  onNavigate,
+  onSelectHubMode,
   onSelectService,
   onOpenSso,
   onClose,
@@ -87,30 +89,32 @@ export function CommandPaletteModal({
         meta: hubMode === 'app' ? 'play.vz.gay' : 'app.vz.gay',
         icon: hubMode === 'app' ? 'play' : 'app',
         run: () => {
-          onChangeHubMode(hubMode === 'app' ? 'play' : 'app');
-          onNavigate('/');
+          onSelectHubMode(hubMode === 'app' ? 'play' : 'app');
           onClose();
         },
       },
       {
         kind: 'command',
-        id: 'cmd-desk',
-        label: t.hub.palette.openDesk,
-        meta: '/desk',
-        icon: 'desk',
+        id: 'cmd-games-dashboard',
+        label: t.hub.palette.openGamesDashboard,
+        meta: 'games.vz.gay',
+        icon: 'games',
+        external: true,
         run: () => {
-          onNavigate('/desk');
+          onRecordLaunch('games-dashboard');
+          window.open(GAMES_DASHBOARD_URL, '_blank', 'noopener,noreferrer');
           onClose();
         },
       },
       {
         kind: 'command',
-        id: 'cmd-domains',
-        label: t.hub.palette.openDomains,
-        meta: '/live-domains',
-        icon: 'domains',
+        id: 'cmd-main-portal',
+        label: t.hub.palette.openMainPortal,
+        meta: 'vz.gay',
+        icon: 'portal',
+        external: true,
         run: () => {
-          onNavigate('/live-domains');
+          window.open(MAIN_PORTAL_URL, '_blank', 'noopener,noreferrer');
           onClose();
         },
       },
@@ -127,35 +131,33 @@ export function CommandPaletteModal({
       },
     ];
 
-    const visibleApps = HUB_CATALOG.filter(
-      (item) => !item.ageRestricted || isVerifiedAdult21
-    );
-
-    const matchedApps = visibleApps
-      .filter((item) => {
-        if (!q) return true;
-        const haystack = [
-          item.name[lang],
-          item.primaryDomain,
-          ...(item.altDomains ?? []),
-          item.shortType[lang],
-          item.description[lang],
-        ]
-          .join(' ')
-          .toLowerCase();
-        return haystack.includes(q);
-      })
+    const matchedApps = HUB_CATALOG.filter((item) => {
+      if (!q) return true;
+      const haystack = [
+        item.name[lang],
+        item.primaryDomain,
+        ...(item.altDomains ?? []),
+        item.shortType[lang],
+        item.description[lang],
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    })
       .sort((a, b) => {
-        // Put pinned first, then live, then game.vz.gay
         const aPin = isPinned(a.id) ? 1 : 0;
         const bPin = isPinned(b.id) ? 1 : 0;
         if (aPin !== bPin) return bPin - aPin;
+
+        const aModeFit = hubMode === 'play' ? (a.playOnly ? 1 : 0) : !a.playOnly ? 1 : 0;
+        const bModeFit = hubMode === 'play' ? (b.playOnly ? 1 : 0) : !b.playOnly ? 1 : 0;
+        if (aModeFit !== bModeFit) return bModeFit - aModeFit;
+
         const aLive = a.status === 'live' ? 1 : 0;
         const bLive = b.status === 'live' ? 1 : 0;
         if (aLive !== bLive) return bLive - aLive;
         return 0;
       })
-      .slice(0, q ? 12 : 8)
       .map<PaletteActionItem>((item) => ({
         kind: 'app',
         id: item.id,
@@ -166,7 +168,7 @@ export function CommandPaletteModal({
       ? commands.filter(
           (cmd) =>
             cmd.kind === 'command' &&
-            (`${cmd.label} ${cmd.meta}`.toLowerCase().includes(q))
+            `${cmd.label} ${cmd.meta}`.toLowerCase().includes(q)
         )
       : commands;
 
@@ -174,12 +176,11 @@ export function CommandPaletteModal({
   }, [
     query,
     hubMode,
-    isVerifiedAdult21,
     lang,
     isPinned,
     t.hub.palette,
-    onChangeHubMode,
-    onNavigate,
+    onSelectHubMode,
+    onRecordLaunch,
     onClose,
     onOpenSso,
   ]);
@@ -241,15 +242,14 @@ export function CommandPaletteModal({
 
   if (!isOpen) return null;
 
-  const renderCommandIcon = (icon: 'app' | 'play' | 'desk' | 'domains' | 'sso') => {
+  const renderCommandIcon = (icon: 'app' | 'play' | 'games' | 'portal' | 'sso') => {
     switch (icon) {
       case 'app':
         return <LayoutGrid className="w-4 h-4" />;
       case 'play':
+      case 'games':
         return <Gamepad2 className="w-4 h-4" />;
-      case 'desk':
-        return <Briefcase className="w-4 h-4" />;
-      case 'domains':
+      case 'portal':
         return <Globe className="w-4 h-4" />;
       case 'sso':
         return <ShieldCheck className="w-4 h-4" />;
@@ -327,7 +327,11 @@ export function CommandPaletteModal({
                         </div>
                       </div>
                     </div>
-                    <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    {entry.external ? (
+                      <ArrowUpRight className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    ) : (
+                      <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    )}
                   </button>
                 );
               }
@@ -337,9 +341,11 @@ export function CommandPaletteModal({
               const opensExternal =
                 item.status === 'live' || Boolean(item.openInNewWindowEvenInDev);
               const statusText =
-                item.status === 'development' && item.id === 'game'
-                  ? t.hub.gameBannerStatus
-                  : t.directory.statusLabels[item.status];
+                item.status === 'live'
+                  ? t.hub.statusLive
+                  : item.status === 'development'
+                    ? t.hub.gameBannerStatus
+                    : t.directory.statusLabels[item.status];
 
               return (
                 <div
@@ -373,9 +379,7 @@ export function CommandPaletteModal({
                           className={
                             item.status === 'live'
                               ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                              : item.status === 'coming_soon'
-                                ? 'text-violet-700 dark:text-violet-400 font-medium'
-                                : 'text-amber-700 dark:text-amber-400 font-medium'
+                              : 'text-amber-700 dark:text-amber-400 font-medium'
                           }
                         >
                           {statusText}
@@ -422,7 +426,7 @@ export function CommandPaletteModal({
             <span>Enter {t.hub.palette.hintLaunch}</span>
             <span>Esc {t.hub.palette.hintClose}</span>
           </div>
-          <span className="font-mono text-[11px]">{HUB_CATALOG.length} items</span>
+          <span className="font-mono text-[11px] tabular-nums">{HUB_CATALOG.length} items</span>
         </div>
       </div>
     </div>

@@ -1,12 +1,6 @@
-import {
-  VZ_SERVICES,
-  type ServiceCategory,
-  type ServiceIconName,
-  type ServiceStatus,
-  type VzService,
-} from './services';
+import type { ServiceCategory, ServiceIconName, ServiceStatus, VzService } from './services';
 
-export type HubGroup = 'apps_utilities' | 'games_play' | 'ai_code' | 'platforms_roadmap';
+export type HubGroup = 'app_subdomain' | 'custom_domain' | 'game_subdomain' | 'games_dashboard';
 
 export interface HubAppItem {
   id: string;
@@ -21,49 +15,49 @@ export interface HubAppItem {
   shortType: { id: string; en: string };
   description: { id: string; en: string };
   architectureNotes?: { id: string; en: string };
+  clientDomainPatterns?: string[];
   parentLabel?: string;
-  ageRestricted?: boolean;
+  playOnly?: boolean;
   openInNewWindowEvenInDev?: boolean;
-  featuredInApp?: boolean;
-  featuredInPlay?: boolean;
-  sourceService?: VzService;
 }
 
-const STANDALONE_HUB_APPS: HubAppItem[] = [
+export const GAMES_DASHBOARD_URL = 'https://games.vz.gay';
+export const MAIN_PORTAL_URL = 'https://vz.gay';
+
+export const HUB_CATALOG: HubAppItem[] = [
+  // *.app.vz.gay applications
   {
     id: 'myvault',
     primaryDomain: 'myvault.app.vz.gay',
     launchUrl: 'https://myvault.app.vz.gay',
-    hubGroup: 'apps_utilities',
+    hubGroup: 'app_subdomain',
     category: 'productivity',
     status: 'live',
     iconName: 'shield-alert',
-    parentLabel: 'app.vz.gay',
-    featuredInApp: true,
+    parentLabel: '*.app.vz.gay',
     name: { id: 'MyVault', en: 'MyVault' },
     shortType: {
       id: 'Brankas Catatan & Enkripsi .enc (CipherVaultPro)',
       en: 'Notes Vault & .enc File Encryption (CipherVaultPro)',
     },
     description: {
-      id: 'Aplikasi penyimpanan catatan pribadi dan mesin kriptografi CipherVaultPro untuk mengenkripsi berkas .enc secara lokal maupun lintas VZ Desk.',
-      en: 'Personal notes vault and CipherVaultPro cryptographic engine for local .enc file encryption across the vz.gay ecosystem.',
+      id: 'Aplikasi penyimpanan catatan pribadi dan mesin kriptografi CipherVaultPro untuk mengenkripsi berkas .enc secara lokal langsung di perangkat Anda.',
+      en: 'Personal notes vault and CipherVaultPro cryptographic engine for local .enc file encryption right on your device.',
     },
     architectureNotes: {
-      id: 'Berjalan aktif di myvault.app.vz.gay sebagai bagian dari namespace aplikasi utilitas *.app.vz.gay.',
-      en: 'Live at myvault.app.vz.gay under the *.app.vz.gay utility application namespace.',
+      id: 'Berjalan aktif di myvault.app.vz.gay di bawah domain aplikasi *.app.vz.gay.',
+      en: 'Live at myvault.app.vz.gay under the *.app.vz.gay application namespace.',
     },
   },
   {
     id: 'pdftoblade',
     primaryDomain: 'pdftoblade.app.vz.gay',
     launchUrl: 'https://pdftoblade.app.vz.gay',
-    hubGroup: 'apps_utilities',
+    hubGroup: 'app_subdomain',
     category: 'productivity',
     status: 'live',
     iconName: 'file-text',
-    parentLabel: 'app.vz.gay',
-    featuredInApp: true,
+    parentLabel: '*.app.vz.gay',
     name: { id: 'PDF to Blade', en: 'PDF to Blade' },
     shortType: {
       id: 'Konverter PDF ke Template HTML & Web',
@@ -82,12 +76,11 @@ const STANDALONE_HUB_APPS: HubAppItem[] = [
     id: 'directqr',
     primaryDomain: 'directqr.app.vz.gay',
     launchUrl: 'https://directqr.app.vz.gay',
-    hubGroup: 'apps_utilities',
+    hubGroup: 'app_subdomain',
     category: 'productivity',
     status: 'live',
     iconName: 'link-2',
-    parentLabel: 'app.vz.gay',
-    featuredInApp: true,
+    parentLabel: '*.app.vz.gay',
     name: { id: 'DirectQR', en: 'DirectQR' },
     shortType: {
       id: 'Generator QR Code Instan (PNG/SVG)',
@@ -98,29 +91,102 @@ const STANDALONE_HUB_APPS: HubAppItem[] = [
       en: 'Instant QR code generator with zero tracking intermediaries, supporting crisp SVG vector and PNG exports.',
     },
     architectureNotes: {
-      id: 'Aktif di directqr.app.vz.gay untuk pembuatan kode QR langsung di sisi klien.',
-      en: 'Live at directqr.app.vz.gay for instant client-side QR generation.',
+      id: 'Aktif di directqr.app.vz.gay untuk pembuatan kode QR langsung di browser.',
+      en: 'Live at directqr.app.vz.gay for instant in-browser QR generation.',
     },
   },
+
+  // Selected relevant custom-domain applications
+  {
+    id: 'lovelogicai',
+    primaryDomain: 'lovelogicai.kopi.pw',
+    launchUrl: 'https://lovelogicai.kopi.pw',
+    hubGroup: 'custom_domain',
+    category: 'media_content',
+    status: 'live',
+    iconName: 'heart-handshake',
+    parentLabel: 'lovelogicai.kopi.pw',
+    name: { id: 'LoveLogic AI', en: 'LoveLogic AI' },
+    shortType: {
+      id: 'Aplikasi Web Analisis Relasi & Logika AI',
+      en: 'AI Relationship & Logic Analysis Web App',
+    },
+    description: {
+      id: 'Aplikasi web interaktif berbasis AI untuk eksplorasi perspektif komunikasi, kompatibilitas, dan penalaran logis dalam dinamika relasi.',
+      en: 'Interactive AI-powered web application exploring communication dynamics, compatibility insights, and logical reasoning in relationships.',
+    },
+    architectureNotes: {
+      id: 'Aktif dan dapat langsung diakses melalui domain kustom lovelogicai.kopi.pw.',
+      en: 'Live and directly accessible via custom domain lovelogicai.kopi.pw.',
+    },
+  },
+  {
+    id: 'republikjomokerto',
+    primaryDomain: 'republikjomokerto.vercel.app',
+    launchUrl: 'https://republikjomokerto.vercel.app',
+    hubGroup: 'custom_domain',
+    category: 'media_content',
+    status: 'live',
+    iconName: 'smile',
+    parentLabel: 'republikjomokerto.vercel.app',
+    name: { id: 'Republik Jomokerto', en: 'Republik Jomokerto' },
+    shortType: {
+      id: 'Aplikasi Komunitas & Hiburan Interaktif',
+      en: 'Interactive Community & Entertainment App',
+    },
+    description: {
+      id: 'Aplikasi warga & komunitas hiburan Republik Jomokerto dengan Kartu Tanda Penjomok (KTP), link-in-bio, timeline teks dan gambar, chat real-time, serta peta hybrid.',
+      en: 'Republik Jomokerto entertainment community app featuring digital citizen cards (KTP), link-in-bio, text/image timeline, real-time chat, and hybrid maps.',
+    },
+    architectureNotes: {
+      id: 'Aktif dan dapat langsung diakses melalui republikjomokerto.vercel.app.',
+      en: 'Live and directly accessible at republikjomokerto.vercel.app.',
+    },
+  },
+  {
+    id: 'marimenulis',
+    primaryDomain: 'marimenulis.web.id',
+    launchUrl: 'https://www.marimenulis.web.id/',
+    hubGroup: 'custom_domain',
+    category: 'education',
+    status: 'live',
+    iconName: 'feather',
+    parentLabel: 'marimenulis.web.id',
+    name: { id: 'Mari Menulis', en: 'Mari Menulis' },
+    shortType: {
+      id: 'Aplikasi Literasi & Kepenulisan',
+      en: 'Writing & Literacy Web App',
+    },
+    description: {
+      id: 'Aplikasi ekosistem edukasi dan literasi kepenulisan Indonesia. Sudah online pada rilis awal dan terus dikembangkan secara bertahap.',
+      en: 'Indonesian writing and digital literacy web application. Live in its initial release with ongoing editorial expansion.',
+    },
+    architectureNotes: {
+      id: 'Aktif di marimenulis.web.id (www.marimenulis.web.id).',
+      en: 'Live at marimenulis.web.id (www.marimenulis.web.id).',
+    },
+  },
+
+  // Play Hub only: *.game.vz.gay games & games.vz.gay dashboard
   {
     id: 'inkframeflipbook',
     primaryDomain: 'inkframeflipbook.game.vz.gay',
     launchUrl: 'https://inkframeflipbook.game.vz.gay',
     altDomains: ['flipbook.semangatliterasi.orgz.top'],
-    hubGroup: 'games_play',
+    hubGroup: 'game_subdomain',
     category: 'media_content',
     status: 'live',
     iconName: 'book-open',
-    parentLabel: 'play.vz.gay',
-    featuredInPlay: true,
+    parentLabel: '*.game.vz.gay',
+    playOnly: true,
     name: { id: 'InkFrame Flipbook', en: 'InkFrame Flipbook' },
     shortType: {
       id: 'Pengalaman Flipbook Interaktif & Literasi',
       en: 'Interactive Digital Flipbook & Literacy Game',
     },
     description: {
-      id: 'Pengalaman membaca dan bermain flipbook interaktif berbasis web dengan dukungan mirror flipbook.semangatliterasi.orgz.top.',
-      en: 'Interactive web-based digital flipbook and storytelling experience with a live mirror at flipbook.semangatliterasi.orgz.top.',
+      id: 'Pengalaman membaca dan bermain flipbook interaktif berbasis web di bawah *.game.vz.gay dengan dukungan mirror flipbook.semangatliterasi.orgz.top.',
+      en: 'Interactive web-based digital flipbook and storytelling experience under *.game.vz.gay with a live mirror at flipbook.semangatliterasi.orgz.top.',
     },
     architectureNotes: {
       id: 'Aktif di inkframeflipbook.game.vz.gay dengan domain mirror flipbook.semangatliterasi.orgz.top.',
@@ -128,97 +194,41 @@ const STANDALONE_HUB_APPS: HubAppItem[] = [
     },
   },
   {
-    id: 'lensastudio',
-    primaryDomain: 'lensastudio.code.vz.gay',
-    launchUrl: 'https://lensastudio.code.vz.gay',
-    hubGroup: 'ai_code',
-    category: 'developer_cloud',
-    status: 'live',
-    iconName: 'palette',
-    parentLabel: 'codeplace.vz.gay',
-    name: { id: 'Lensa Studio', en: 'Lensa Studio' },
+    id: 'games-dashboard',
+    primaryDomain: 'games.vz.gay',
+    launchUrl: GAMES_DASHBOARD_URL,
+    hubGroup: 'games_dashboard',
+    category: 'media_content',
+    status: 'development',
+    iconName: 'gamepad-2',
+    parentLabel: 'games.vz.gay',
+    playOnly: true,
+    openInNewWindowEvenInDev: true,
+    clientDomainPatterns: ['games.vz.gay', '*.game.vz.gay'],
+    name: { id: 'VZ Games Dashboard', en: 'VZ Games Dashboard' },
     shortType: {
-      id: 'Aplikasi Studio Kreatif & Showcase Template',
-      en: 'Creative Studio App & Template Showcase',
+      id: 'Dasbor Khusus Mini Games (Under Development)',
+      en: 'Dedicated Mini-Games Dashboard (Under Development)',
     },
     description: {
-      id: 'Aplikasi web kreatif dan showcase template aktif pertama di bawah payung Codeplace (*.code.vz.gay).',
-      en: 'Live creative studio web application and template showcase under the Codeplace (*.code.vz.gay) ecosystem.',
+      id: 'Dasbor khusus koleksi mini-games di games.vz.gay, sementara masing-masing permainan menggunakan subdomain *.game.vz.gay. Saat ini berstatus Under Development dan dapat dibuka di jendela baru.',
+      en: 'Dedicated mini-games dashboard at games.vz.gay, while individual games run on *.game.vz.gay subdomains. Currently Under Development and opens in a new window.',
     },
     architectureNotes: {
-      id: 'Aktif dan dapat langsung dibuka di lensastudio.code.vz.gay.',
-      en: 'Live and directly accessible at lensastudio.code.vz.gay.',
+      id: 'Dasbor utama game menggunakan domain games.vz.gay, sedangkan setiap judul game berada di subdomain *.game.vz.gay (seperti inkframeflipbook.game.vz.gay). Saat ini sedang dalam tahap pengembangan.',
+      en: 'The main games dashboard lives at games.vz.gay while each individual title runs on *.game.vz.gay (such as inkframeflipbook.game.vz.gay). Currently Under Development.',
     },
   },
 ];
 
-// IDs handled by standalone items or represented by the active hub view itself
-const OVERRIDDEN_SERVICE_IDS = new Set(['app', 'play']);
-
-function mapServiceToHubGroup(svc: VzService): HubGroup {
-  if (svc.id === 'game' || svc.id === 'republikjomokerto') {
-    return 'games_play';
+export function getCatalogForMode(mode: 'app' | 'play'): HubAppItem[] {
+  if (mode === 'play') {
+    return HUB_CATALOG;
   }
-  if (
-    svc.status === 'live' &&
-    (svc.id === 'search' || svc.id === 'files' || svc.id === 'mail' || svc.id === 'links' || svc.id === 'marimenulis')
-  ) {
-    return 'apps_utilities';
-  }
-  if (
-    svc.status === 'live' &&
-    (svc.id === 'omnipostai' ||
-      svc.id === 'lovelogicai' ||
-      svc.id === 'wiyataxlms' ||
-      svc.id === 'demo-jajanan')
-  ) {
-    return 'ai_code';
-  }
-  return 'platforms_roadmap';
+  return HUB_CATALOG.filter((item) => !item.playOnly);
 }
-
-function serviceToHubItem(svc: VzService): HubAppItem {
-  const isGameHub = svc.id === 'game';
-  return {
-    id: svc.id,
-    primaryDomain: svc.primaryDomain,
-    launchUrl: svc.launchUrl || `https://${svc.primaryDomain}`,
-    altDomains: svc.altDomains,
-    hubGroup: mapServiceToHubGroup(svc),
-    category: svc.category,
-    status: svc.status,
-    iconName: svc.iconName,
-    ageRestricted: svc.ageRestricted,
-    openInNewWindowEvenInDev: isGameHub,
-    featuredInApp:
-      svc.id === 'mail' ||
-      svc.id === 'links' ||
-      svc.id === 'search' ||
-      svc.id === 'files' ||
-      svc.id === 'omnipostai' ||
-      svc.id === 'lovelogicai',
-    featuredInPlay:
-      svc.id === 'game' ||
-      svc.id === 'republikjomokerto' ||
-      svc.id === 'lovelogicai',
-    name: svc.name,
-    shortType: svc.shortType,
-    description: svc.description,
-    architectureNotes: svc.architectureNotes,
-    sourceService: svc,
-  };
-}
-
-export const HUB_CATALOG: HubAppItem[] = [
-  ...STANDALONE_HUB_APPS,
-  ...VZ_SERVICES.filter((svc) => !OVERRIDDEN_SERVICE_IDS.has(svc.id)).map(serviceToHubItem),
-];
 
 export function hubItemToServiceSpec(item: HubAppItem): VzService {
-  if (item.sourceService) {
-    return item.sourceService;
-  }
-
   return {
     id: item.id,
     primaryDomain: item.primaryDomain,
@@ -227,7 +237,7 @@ export function hubItemToServiceSpec(item: HubAppItem): VzService {
     category: item.category,
     status: item.status,
     iconName: item.iconName,
-    ageRestricted: item.ageRestricted,
+    clientDomainPatterns: item.clientDomainPatterns,
     name: item.name,
     shortType: item.shortType,
     description: item.description,
