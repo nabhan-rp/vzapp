@@ -13,6 +13,7 @@ import { useHubLauncherState } from './hooks/useHubLauncherState';
 import { useHubMode, type HubMode } from './hooks/useHubMode';
 import { useLanguage } from './hooks/useLanguage';
 import { useTheme } from './hooks/useTheme';
+import { applySeoToDocument } from './utils/seo';
 
 interface AppShellProps {
   hubMode: HubMode;
@@ -65,24 +66,10 @@ function AppShell({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Sync document title and canonical link per active domain & language
+  // Sync full SEO metadata, OpenGraph/Twitter cards, and Schema.org ItemList JSON-LD
   useEffect(() => {
-    const pageTitle =
-      hubMode === 'play'
-        ? lang === 'id'
-          ? 'VZ Play — Aplikasi & Game Interaktif (*.game.vz.gay & games.vz.gay)'
-          : 'VZ Play — Interactive Apps & Games (*.game.vz.gay & games.vz.gay)'
-        : lang === 'id'
-          ? 'VZ App Hub — Aplikasi *.app.vz.gay & Domain Kustom'
-          : 'VZ App Hub — *.app.vz.gay & Custom Domain Applications';
-
-    document.title = pageTitle;
-
-    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (canonical) {
-      canonical.href = `https://${activeDomain}/`;
-    }
-  }, [lang, hubMode, activeDomain]);
+    applySeoToDocument(hubMode, lang);
+  }, [lang, hubMode]);
 
   const userDisplayName = user?.name || user?.nickname || user?.email || 'VZ Member';
 
@@ -184,7 +171,7 @@ export default function App() {
 
   return (
     <Auth0Provider
-      key={`${hubMode}:${auth0Config.clientId}`}
+      key={`${auth0Config.domain}:${auth0Config.clientId}`}
       domain={auth0Config.domain}
       clientId={auth0Config.clientId}
       authorizationParams={{

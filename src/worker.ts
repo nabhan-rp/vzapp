@@ -63,17 +63,17 @@ function buildHubSeoMetadata(mode: HubDomainMode, origin: string, pathname: stri
   const canonicalUrl = `${origin}${pathname === '/' ? '/' : pathname}`;
   if (mode === 'play') {
     return {
-      title: 'VZ Play — Aplikasi & Game Interaktif (*.game.vz.gay & games.vz.gay)',
+      title: 'VZ Play — Game Interaktif & Aplikasi Web Ekosistem vz.gay',
       description:
-        'Dasbor VZ Play (play.vz.gay): jelajahi aplikasi *.app.vz.gay, domain kustom pilihan, game di *.game.vz.gay, serta gerbang menuju dasbor khusus games.vz.gay.',
+        'Jelajahi VZ Play (play.vz.gay): mainkan game *.game.vz.gay, buka aplikasi *.app.vz.gay, serta akses gerbang menuju dasbor mini-games games.vz.gay.',
       canonicalUrl,
       siteName: 'play.vz.gay',
     };
   }
   return {
-    title: 'VZ App Hub — Aplikasi *.app.vz.gay & Domain Kustom',
+    title: 'VZ App Hub — Aplikasi Web & Utilitas Ekosistem vz.gay',
     description:
-      'Portal App Hub (app.vz.gay): akses aplikasi utilitas di bawah *.app.vz.gay bersama aplikasi web domain kustom pilihan dari ekosistem vz.gay.',
+      'Buka VZ App Hub (app.vz.gay): akses cepat aplikasi *.app.vz.gay seperti MyVault, PDF to Blade, DirectQR, dan aplikasi web pilihan ekosistem vz.gay.',
     canonicalUrl,
     siteName: 'app.vz.gay',
   };

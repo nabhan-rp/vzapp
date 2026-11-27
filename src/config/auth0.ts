@@ -8,14 +8,16 @@ export interface Auth0PortalConfig {
 }
 
 const DEFAULT_AUTH0_DOMAIN = 'accounts.vz.gay';
-const DEFAULT_APP_CLIENT_ID = 'PqjsixbM2v5m1x9BWakveyXx8GuXj0Im';
-const DEFAULT_PLAY_CLIENT_ID = 'JMo3JUWzNEw1iZc9i5gtaVLJZKiYIdLF';
+const DEFAULT_VZ_APPS_CLIENT_ID = 'PqjsixbM2v5m1x9BWakveyXx8GuXj0Im';
 const DEFAULT_ACCOUNT_PORTAL_URL = 'https://myaccount.vz.gay';
 
 export function getAuth0Config(mode: HubMode): Auth0PortalConfig {
   const domain = (import.meta.env.VITE_AUTH0_DOMAIN || DEFAULT_AUTH0_DOMAIN).trim();
-  const appClientId = (import.meta.env.VITE_AUTH0_APP_CLIENT_ID || DEFAULT_APP_CLIENT_ID).trim();
-  const playClientId = (import.meta.env.VITE_AUTH0_PLAY_CLIENT_ID || DEFAULT_PLAY_CLIENT_ID).trim();
+  const clientId = (
+    import.meta.env.VITE_AUTH0_CLIENT_ID ||
+    import.meta.env.VITE_AUTH0_APP_CLIENT_ID ||
+    DEFAULT_VZ_APPS_CLIENT_ID
+  ).trim();
   const accountPortalUrl = (
     import.meta.env.VITE_ACCOUNT_PORTAL_URL || DEFAULT_ACCOUNT_PORTAL_URL
   ).trim();
@@ -29,7 +31,7 @@ export function getAuth0Config(mode: HubMode): Auth0PortalConfig {
 
   return {
     domain,
-    clientId: mode === 'play' ? playClientId : appClientId,
+    clientId,
     redirectUri,
     accountPortalUrl,
   };

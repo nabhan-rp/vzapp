@@ -52,8 +52,8 @@ export const UI_COPY = {
         'Layanan ini berstatus Segera Hadir (Coming Soon) dan saat ini belum tersedia.',
     },
     ssoModal: {
-      title: 'Akun & Autentikasi SSO',
-      subtitle: 'Masuk atau daftar akun vz.gay Anda dengan sesi terpisah untuk setiap portal.',
+      title: 'Akun & Autentikasi SSO (VZ Apps)',
+      subtitle: 'Masuk atau daftar akun vz.gay Anda untuk mengakses app.vz.gay dan play.vz.gay.',
       activePortalLabel: 'Portal Aktif',
       ssoDomainLabel: 'Domain Autentikasi',
       dashboardLabel: 'Portal Akun Pengguna',
@@ -64,9 +64,9 @@ export const UI_COPY = {
       close: 'Tutup',
       loadingText: 'Memeriksa status sesi SSO Anda...',
       howItWorks:
-        'Autentikasi menggunakan accounts.vz.gay dengan sesi login terisolasi khusus untuk domain ini.',
+        'Autentikasi menggunakan pusat identitas accounts.vz.gay (VZ Apps) yang mendukung login terpadu pada app.vz.gay dan play.vz.gay.',
       isolatedSessionNote:
-        'Sesi login pada app.vz.gay dan play.vz.gay dipisahkan secara independen demi keamanan akun Anda.',
+        'Token sesi disimpan secara aman di memori browser pada masing-masing domain dan dapat dikelola melalui myaccount.vz.gay.',
       profileTitle: 'Profil Akun Aktif',
       emailVerifiedLabel: 'Email terverifikasi',
       emailUnverifiedLabel: 'Email belum terverifikasi',
@@ -204,8 +204,8 @@ export const UI_COPY = {
         'This service is marked Coming Soon and is not yet available.',
     },
     ssoModal: {
-      title: 'Account & SSO Authentication',
-      subtitle: 'Sign in or create your vz.gay account with an isolated session per portal.',
+      title: 'Account & SSO Authentication (VZ Apps)',
+      subtitle: 'Sign in or create your vz.gay account across app.vz.gay and play.vz.gay.',
       activePortalLabel: 'Active Portal',
       ssoDomainLabel: 'Authentication Domain',
       dashboardLabel: 'User Account Portal',
@@ -216,9 +216,9 @@ export const UI_COPY = {
       close: 'Close',
       loadingText: 'Checking your SSO session status...',
       howItWorks:
-        'Authentication runs via accounts.vz.gay with an isolated sign-in session dedicated to this domain.',
+        'Authentication runs via accounts.vz.gay (VZ Apps), providing unified single sign-on across app.vz.gay and play.vz.gay.',
       isolatedSessionNote:
-        'Sign-in sessions for app.vz.gay and play.vz.gay are managed independently for stronger session isolation.',
+        'Session tokens are kept securely in browser memory per origin and account settings can be managed at myaccount.vz.gay.',
       profileTitle: 'Active Account Profile',
       emailVerifiedLabel: 'Email verified',
       emailUnverifiedLabel: 'Email not verified',
