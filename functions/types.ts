@@ -2,6 +2,7 @@ export interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;
   all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+  run(): Promise<{ success: boolean }>;
 }
 
 export interface D1Database {
@@ -23,14 +24,21 @@ export interface R2Bucket {
   get(key: string): Promise<R2ObjectBody | null>;
 }
 
+export interface ServiceFetcher {
+  fetch(input: Request | string, init?: RequestInit): Promise<Response>;
+}
+
 export interface CloudflareEnv {
   DB?: D1Database;
   PORTAL_KV?: KVNamespace;
   ASSETS_BUCKET?: R2Bucket;
+  VZACCOUNTS?: ServiceFetcher;
+  INTERNAL_RPC_SECRET?: string;
+  ACCOUNTS_ISSUER?: string;
+  OIDC_CLIENT_ID?: string;
   APP_DOMAIN?: string;
   PLAY_DOMAIN?: string;
   GAME_DOMAIN?: string;
-  AUTH0_DOMAIN?: string;
   ACCOUNT_DASHBOARD_URL?: string;
   SPONSOR_DOMAIN?: string;
 }

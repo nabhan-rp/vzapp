@@ -1,43 +1,18 @@
-export interface D1PreparedStatement {
-  bind(...values: unknown[]): D1PreparedStatement;
-  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
-  first<T = Record<string, unknown>>(): Promise<T | null>;
-}
-
-export interface D1Database {
-  prepare(query: string): D1PreparedStatement;
-}
-
-export interface KVNamespace {
-  get(key: string, type?: 'text' | 'json'): Promise<unknown>;
-  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
-}
-
-export interface R2ObjectBody {
-  body: ReadableStream;
-  httpEtag: string;
-  writeHttpMetadata(headers: Headers): void;
-}
-
-export interface R2Bucket {
-  get(key: string): Promise<R2ObjectBody | null>;
-}
+import type { EdgeEnv } from './edge/types';
+import {
+  handleGetAuthMe,
+  handleGetUserCollection,
+  handlePutUserCollection,
+} from './edge/userCollection';
+import { handleInternalUserSummary } from './edge/userSummary';
+import { handleOidcTokenExchange } from './edge/vzAuth';
 
 export interface AssetsFetcher {
   fetch(input: Request | string, init?: RequestInit): Promise<Response>;
 }
 
-export interface WorkerEnv {
+export interface WorkerEnv extends EdgeEnv {
   ASSETS: AssetsFetcher;
-  DB?: D1Database;
-  PORTAL_KV?: KVNamespace;
-  ASSETS_BUCKET?: R2Bucket;
-  APP_DOMAIN?: string;
-  PLAY_DOMAIN?: string;
-  GAME_DOMAIN?: string;
-  AUTH0_DOMAIN?: string;
-  ACCOUNT_DASHBOARD_URL?: string;
-  SPONSOR_DOMAIN?: string;
 }
 
 type HubDomainMode = 'app' | 'play';
@@ -84,7 +59,7 @@ function injectHostMetadata(html: string, mode: HubDomainMode, origin: string, p
   const escapedTitle = seo.title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const escapedDesc = seo.description.replace(/"/g, '&quot;');
 
-  let updated = html
+  return html
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapedTitle}</title>`)
     .replace(
       /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
@@ -118,8 +93,6 @@ function injectHostMetadata(html: string, mode: HubDomainMode, origin: string, p
       /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
       `<meta name="twitter:description" content="${escapedDesc}" />`
     );
-
-  return updated;
 }
 
 async function handleApiHub(request: Request, env: WorkerEnv): Promise<Response> {
@@ -264,7 +237,7 @@ async function handleApiAssets(pathname: string, env: WorkerEnv): Promise<Respon
 }
 
 function handleDynamicRobots(origin: string): Response {
-  const body = `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
+  const body = `User-agent: *\nAllow: /\nDisallow: /internal/\nDisallow: /auth/\n\nSitemap: ${origin}/sitemap.xml\n`;
   return new Response(body, {
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',
@@ -302,6 +275,11 @@ export default {
     const appDomain = env.APP_DOMAIN || 'app.vz.gay';
     const playDomain = env.PLAY_DOMAIN || 'play.vz.gay';
 
+    // 0. Internal Read-Only Endpoint for myaccount.vz.gay (vzdashboard)
+    if (pathname === '/internal/v1/user-summary') {
+      return handleInternalUserSummary(request, env);
+    }
+
     // Redirect legacy /play or /apps paths to their dedicated domain root on production hosts
     if (cleanHost === appDomain || cleanHost === playDomain) {
       if ((pathname === '/play' || pathname === '/play/') && cleanHost !== playDomain) {
@@ -312,7 +290,30 @@ export default {
       }
     }
 
-    // 1. Edge API Routes
+    // 1. Auth & User Collection API Routes (OIDC PKCE + JWKS / VZACCOUNTS Binding)
+    if (pathname === '/api/auth/token') {
+      if (request.method !== 'POST') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      return handleOidcTokenExchange(request, env);
+    }
+    if (pathname === '/api/auth/me') {
+      if (request.method !== 'GET') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      return handleGetAuthMe(request, env);
+    }
+    if (pathname === '/api/me/collection') {
+      if (request.method === 'GET') {
+        return handleGetUserCollection(request, env);
+      }
+      if (request.method === 'PUT') {
+        return handlePutUserCollection(request, env);
+      }
+      return new Response('Method Not Allowed', { status: 405 });
+    }
+
+    // 2. Public Hub Edge API Routes
     if (pathname === '/api/hub') {
       return handleApiHub(request, env);
     }
@@ -326,7 +327,7 @@ export default {
       return handleApiAssets(pathname, env);
     }
 
-    // 2. Host-Aware Robots & Sitemap for 2-in-1 Domains (app.vz.gay & play.vz.gay)
+    // 3. Host-Aware Robots & Sitemap for 2-in-1 Domains (app.vz.gay & play.vz.gay)
     if (pathname === '/robots.txt') {
       return handleDynamicRobots(origin);
     }
@@ -334,7 +335,7 @@ export default {
       return handleDynamicSitemap(origin);
     }
 
-    // 3. Serve Static SPA Assets + Host-Aware HTML Meta Injection
+    // 4. Serve Static SPA Assets + Host-Aware HTML Meta Injection
     let assetResponse = await env.ASSETS.fetch(request);
 
     if (assetResponse.status === 404 && !pathname.includes('.')) {

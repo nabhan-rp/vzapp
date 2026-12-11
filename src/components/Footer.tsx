@@ -4,10 +4,10 @@ import { UI_COPY, type Language } from '../data/i18n';
 interface FooterProps {
   lang: Language;
   activeDomain: string;
-  onOpenSso: () => void;
+  onOpenAccount: () => void;
 }
 
-export function Footer({ lang, activeDomain, onOpenSso }: FooterProps) {
+export function Footer({ lang, activeDomain, onOpenAccount }: FooterProps) {
   const t = UI_COPY[lang].footer;
 
   return (
@@ -59,10 +59,10 @@ export function Footer({ lang, activeDomain, onOpenSso }: FooterProps) {
           </a>
           <button
             type="button"
-            onClick={onOpenSso}
+            onClick={onOpenAccount}
             className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap cursor-pointer"
           >
-            {t.ssoLink}
+            {t.accountLink}
           </button>
           <a
             href="https://myaccount.vz.gay"

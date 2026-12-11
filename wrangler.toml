@@ -1,5 +1,5 @@
 #:schema node_modules/wrangler/config-schema.json
-name = "vz-app-play-hub"
+name = "vzapp"
 main = "src/worker.ts"
 compatibility_date = "2025-01-01"
 
@@ -9,6 +9,8 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = [
   "/api/*",
+  "/internal/*",
+  "/auth/callback",
   "/",
   "/apps",
   "/play",
@@ -20,9 +22,19 @@ run_worker_first = [
 APP_DOMAIN = "app.vz.gay"
 PLAY_DOMAIN = "play.vz.gay"
 GAME_DOMAIN = "games.vz.gay"
-AUTH0_DOMAIN = "accounts.vz.gay"
+ACCOUNTS_ISSUER = "https://accounts.vz.gay"
+OIDC_CLIENT_ID = "vzapp"
 ACCOUNT_DASHBOARD_URL = "https://myaccount.vz.gay"
 SPONSOR_DOMAIN = "jajanserver.com"
+
+# Secret (set via `npx wrangler secret put INTERNAL_RPC_SECRET`):
+# INTERNAL_RPC_SECRET — harus sama persis dengan vzaccounts & vzdashboard
+
+# Opsional: Service Binding ke vzaccounts untuk validasi token & JWKS zero-latency
+# (uncomment setelah Worker vzaccounts aktif di akun Cloudflare Anda):
+# [[services]]
+# binding = "VZACCOUNTS"
+# service = "vzaccounts"
 
 # 2-in-1 Custom Domain Routes (aktifkan sesuai zone Cloudflare Anda atau hubungkan lewat Workers Dashboard -> Settings -> Domains & Routes):
 # [[routes]]

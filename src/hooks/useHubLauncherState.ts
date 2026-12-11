@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HUB_CATALOG } from '../data/hubCatalog';
+import type { HubMode } from './useHubMode';
 
 export interface RecentLaunchEntry {
   id: string;
   launchedAt: number;
+}
+
+interface HubLauncherSyncOptions {
+  accessToken?: string | null;
+  isAuthenticated?: boolean;
+  hubMode?: HubMode;
 }
 
 const PINNED_STORAGE_KEY = 'vz_hub_pinned_ids';
@@ -50,7 +57,11 @@ function readRecentLaunches(): RecentLaunchEntry[] {
   return [];
 }
 
-export function useHubLauncherState() {
+export function useHubLauncherState(options?: HubLauncherSyncOptions) {
+  const accessToken = options?.accessToken ?? null;
+  const isAuthenticated = Boolean(options?.isAuthenticated && accessToken);
+  const hubMode = options?.hubMode ?? 'app';
+
   const [pinnedIds, setPinnedIds] = useState<string[]>(readPinnedIds);
   const [recentLaunches, setRecentLaunches] = useState<RecentLaunchEntry[]>(readRecentLaunches);
 
@@ -70,11 +81,76 @@ export function useHubLauncherState() {
     }
   }, [recentLaunches]);
 
-  const togglePin = useCallback((id: string) => {
-    setPinnedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [id, ...prev]
-    );
-  }, []);
+  // Merge cloud-persisted & legacy Auth0 favorites via dual-identity lookup on sign-in
+  useEffect(() => {
+    if (!isAuthenticated || !accessToken) return;
+    let cancelled = false;
+
+    const loadCollection = async () => {
+      try {
+        const resp = await fetch('/api/me/collection', {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            Accept: 'application/json',
+          },
+        });
+        if (!resp.ok || cancelled) return;
+        const data = (await resp.json()) as {
+          ok?: boolean;
+          savedItemIds?: unknown;
+        };
+        if (!data.ok || !Array.isArray(data.savedItemIds)) return;
+
+        const remoteIds = data.savedItemIds.filter(
+          (id): id is string => typeof id === 'string' && VALID_CATALOG_IDS.has(id)
+        );
+        if (remoteIds.length > 0 && !cancelled) {
+          setPinnedIds((prev) => Array.from(new Set([...remoteIds, ...prev])));
+        }
+      } catch {
+        // Keep local collection if backend is unavailable
+      }
+    };
+
+    void loadCollection();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, accessToken]);
+
+  const togglePin = useCallback(
+    (id: string) => {
+      if (!VALID_CATALOG_IDS.has(id)) return;
+
+      setPinnedIds((prev) => {
+        const willBePinned = !prev.includes(id);
+        const next = willBePinned ? [id, ...prev] : prev.filter((item) => item !== id);
+
+        if (isAuthenticated && accessToken) {
+          void fetch('/api/me/collection', {
+            method: 'PUT',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              itemId: id,
+              pinned: willBePinned,
+              hubScope: hubMode,
+            }),
+          }).catch(() => {
+            // Non-blocking sync
+          });
+        }
+
+        return next;
+      });
+    },
+    [isAuthenticated, accessToken, hubMode]
+  );
 
   const isPinned = useCallback(
     (id: string) => pinnedIds.includes(id),

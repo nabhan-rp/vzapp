@@ -18,7 +18,7 @@ function resolveCanonicalOrigin(host: string, env: CloudflareEnv): string {
 export const onRequestGet: PagesFunction = async (context) => {
   const host = resolveRequestHost(context.request);
   const origin = resolveCanonicalOrigin(host, context.env);
-  const body = `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
+  const body = `User-agent: *\nAllow: /\nDisallow: /internal/\nDisallow: /auth/\n\nSitemap: ${origin}/sitemap.xml\n`;
 
   return new Response(body, {
     headers: {

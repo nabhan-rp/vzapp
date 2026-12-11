@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Auth0Provider, useAuth0, type AppState } from '@auth0/auth0-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AccountModal } from './components/AccountModal';
 import { AppHubDashboard } from './components/AppHubDashboard';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { Footer } from './components/Footer';
 import { HeroSearch } from './components/HeroSearch';
 import { ServiceModal } from './components/ServiceModal';
-import { SsoModal } from './components/SsoModal';
 import { TopBar } from './components/TopBar';
-import { getAuth0Config, isSafeReturnPath, type Auth0PortalConfig } from './config/auth0';
+import { getVzAccountConfig, type VzAccountConfig } from './config/vzAccount';
+import { VzAuthProvider, useVzAuth } from './contexts/VzAuthContext';
 import type { VzService } from './data/services';
 import { useHubLauncherState } from './hooks/useHubLauncherState';
 import { useHubMode, type HubMode } from './hooks/useHubMode';
@@ -19,7 +19,7 @@ interface AppShellProps {
   hubMode: HubMode;
   isProductionHost: boolean;
   activeDomain: string;
-  auth0Config: Auth0PortalConfig;
+  accountConfig: VzAccountConfig;
   onSelectHubMode: (mode: HubMode) => void;
 }
 
@@ -27,12 +27,18 @@ function AppShell({
   hubMode,
   isProductionHost,
   activeDomain,
-  auth0Config,
+  accountConfig,
   onSelectHubMode,
 }: AppShellProps) {
   const { theme, setTheme } = useTheme();
   const { lang, setLang } = useLanguage();
-  const { isLoading: isAuthLoading, isAuthenticated, user, error: authError } = useAuth0();
+  const {
+    isLoading: isAuthLoading,
+    isAuthenticated,
+    user,
+    accessToken,
+    error: authError,
+  } = useVzAuth();
   const {
     pinnedIds,
     recentLaunches,
@@ -40,17 +46,21 @@ function AppShell({
     togglePin,
     recordLaunch,
     clearRecentLaunches,
-  } = useHubLauncherState();
+  } = useHubLauncherState({
+    accessToken,
+    isAuthenticated,
+    hubMode,
+  });
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedService, setSelectedService] = useState<VzService | null>(null);
-  const [ssoOpen, setSsoOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
-  // Open Account modal automatically if Auth0 returns a callback error so the user sees clear feedback
+  // Open Account modal automatically if sign-in returns an error so the user sees clear feedback
   useEffect(() => {
     if (authError) {
-      setSsoOpen(true);
+      setAccountOpen(true);
     }
   }, [authError]);
 
@@ -71,7 +81,8 @@ function AppShell({
     applySeoToDocument(hubMode, lang);
   }, [lang, hubMode]);
 
-  const userDisplayName = user?.name || user?.nickname || user?.email || 'VZ Member';
+  const userDisplayName =
+    user?.name || user?.username || user?.vzMail || user?.primaryEmail || 'VZ Member';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-slate-900 dark:bg-[#0B0D11] dark:text-slate-100">
@@ -84,11 +95,12 @@ function AppShell({
         isProductionHost={isProductionHost}
         onSelectHubMode={onSelectHubMode}
         activeDomain={activeDomain}
+        accountPortalUrl={accountConfig.accountPortalUrl}
         isAuthLoading={isAuthLoading}
         isAuthenticated={isAuthenticated}
         userDisplayName={userDisplayName}
         onRecordLaunch={recordLaunch}
-        onOpenSso={() => setSsoOpen(true)}
+        onOpenAccount={() => setAccountOpen(true)}
       />
 
       <main className="flex-1">
@@ -124,19 +136,20 @@ function AppShell({
       <Footer
         lang={lang}
         activeDomain={activeDomain}
-        onOpenSso={() => setSsoOpen(true)}
+        onOpenAccount={() => setAccountOpen(true)}
       />
 
       <CommandPaletteModal
         isOpen={paletteOpen}
         lang={lang}
         hubMode={hubMode}
+        accountPortalUrl={accountConfig.accountPortalUrl}
         isPinned={isPinned}
         onTogglePin={togglePin}
         onRecordLaunch={recordLaunch}
         onSelectHubMode={onSelectHubMode}
         onSelectService={setSelectedService}
-        onOpenSso={() => setSsoOpen(true)}
+        onOpenAccount={() => setAccountOpen(true)}
         onClose={() => setPaletteOpen(false)}
       />
 
@@ -146,13 +159,13 @@ function AppShell({
         onClose={() => setSelectedService(null)}
       />
 
-      <SsoModal
-        isOpen={ssoOpen}
+      <AccountModal
+        isOpen={accountOpen}
         lang={lang}
         activeDomain={activeDomain}
-        auth0Domain={auth0Config.domain}
-        accountPortalUrl={auth0Config.accountPortalUrl}
-        onClose={() => setSsoOpen(false)}
+        accountsDomain={accountConfig.accountsDomain}
+        accountPortalUrl={accountConfig.accountPortalUrl}
+        onClose={() => setAccountOpen(false)}
       />
     </div>
   );
@@ -161,32 +174,17 @@ function AppShell({
 export default function App() {
   const { hubMode, switchHub, isProductionHost, activeDomain } = useHubMode();
 
-  const auth0Config = useMemo(() => getAuth0Config(hubMode), [hubMode]);
-
-  const handleRedirectCallback = useCallback((appState?: AppState) => {
-    if (typeof window === 'undefined') return;
-    const targetPath = isSafeReturnPath(appState?.returnTo) ? appState.returnTo : '/';
-    window.history.replaceState({}, document.title, targetPath);
-  }, []);
+  const accountConfig = useMemo(() => getVzAccountConfig(hubMode), [hubMode]);
 
   return (
-    <Auth0Provider
-      key={`${auth0Config.domain}:${auth0Config.clientId}`}
-      domain={auth0Config.domain}
-      clientId={auth0Config.clientId}
-      authorizationParams={{
-        redirect_uri: auth0Config.redirectUri,
-      }}
-      cacheLocation="memory"
-      onRedirectCallback={handleRedirectCallback}
-    >
+    <VzAuthProvider config={accountConfig}>
       <AppShell
         hubMode={hubMode}
         isProductionHost={isProductionHost}
         activeDomain={activeDomain}
-        auth0Config={auth0Config}
+        accountConfig={accountConfig}
         onSelectHubMode={switchHub}
       />
-    </Auth0Provider>
+    </VzAuthProvider>
   );
 }

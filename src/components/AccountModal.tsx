@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useAuth0 } from '@auth0/auth0-react';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -8,22 +7,24 @@ import {
   LogIn,
   LogOut,
   ShieldCheck,
+  UserCheck,
   UserPlus,
   X,
 } from 'lucide-react';
-import { isSafeHttpsUrl } from '../config/auth0';
+import { isSafeHttpsUrl } from '../config/vzAccount';
+import { useVzAuth } from '../contexts/VzAuthContext';
 import { UI_COPY, type Language } from '../data/i18n';
 
-interface SsoModalProps {
+interface AccountModalProps {
   isOpen: boolean;
   lang: Language;
   activeDomain: string;
-  auth0Domain: string;
+  accountsDomain: string;
   accountPortalUrl: string;
   onClose: () => void;
 }
 
-function getInitials(nameOrEmail?: string): string {
+function getInitials(nameOrEmail?: string | null): string {
   if (!nameOrEmail) return 'VZ';
   const cleaned = nameOrEmail.trim();
   const parts = cleaned.split(/\s+/).filter(Boolean);
@@ -33,23 +34,16 @@ function getInitials(nameOrEmail?: string): string {
   return cleaned.slice(0, 2).toUpperCase();
 }
 
-export function SsoModal({
+export function AccountModal({
   isOpen,
   lang,
   activeDomain,
-  auth0Domain,
+  accountsDomain,
   accountPortalUrl,
   onClose,
-}: SsoModalProps) {
-  const t = UI_COPY[lang].ssoModal;
-  const {
-    isLoading,
-    isAuthenticated,
-    error,
-    user,
-    loginWithRedirect,
-    logout,
-  } = useAuth0();
+}: AccountModalProps) {
+  const t = UI_COPY[lang].accountModal;
+  const { isLoading, isAuthenticated, error, user, login, signup, logout } = useVzAuth();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -73,34 +67,26 @@ export function SsoModal({
   if (!isOpen) return null;
 
   const handleLogin = () => {
-    void loginWithRedirect({
-      appState: { returnTo: '/' },
-    });
+    void login({ returnTo: '/' });
   };
 
   const handleSignup = () => {
-    void loginWithRedirect({
-      appState: { returnTo: '/' },
-      authorizationParams: { screen_hint: 'signup' },
-    });
+    void signup({ returnTo: '/' });
   };
 
   const handleLogout = () => {
-    void logout({
-      logoutParams: {
-        returnTo: window.location.origin,
-      },
-    });
+    logout();
+    onClose();
   };
 
   const safeAvatarUrl = isSafeHttpsUrl(user?.picture) ? user.picture : null;
-  const displayName = user?.name || user?.nickname || user?.email || 'VZ Member';
+  const displayName = user?.name || user?.username || user?.vzMail || user?.primaryEmail || 'VZ Member';
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="sso-modal-title"
+      aria-labelledby="account-modal-title"
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-xs"
       onClick={onClose}
     >
@@ -116,7 +102,7 @@ export function SsoModal({
             </div>
             <div>
               <h2
-                id="sso-modal-title"
+                id="account-modal-title"
                 className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white"
               >
                 {t.title}
@@ -147,7 +133,7 @@ export function SsoModal({
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
               <div className="min-w-0">
                 <span className="font-semibold">{t.authErrorPrefix}</span>{' '}
-                <span className="break-words">{error.message}</span>
+                <span className="break-words">{error}</span>
               </div>
             </div>
           )}
@@ -183,33 +169,49 @@ export function SsoModal({
                     <div className="font-display text-base font-bold text-slate-900 dark:text-white truncate">
                       {displayName}
                     </div>
-                    {user.email && (
+                    {user.primaryEmail && (
                       <div className="font-mono text-xs text-slate-600 dark:text-slate-300 truncate">
-                        {user.email}
+                        {user.primaryEmail}
+                      </div>
+                    )}
+                    {user.vzMail && user.vzMail !== user.primaryEmail && (
+                      <div className="font-mono text-xs text-blue-600 dark:text-blue-400 truncate">
+                        {user.vzMail}
                       </div>
                     )}
                     <div className="mt-1 inline-flex items-center gap-1.5 text-xs">
                       <CheckCircle2
                         className={`w-3.5 h-3.5 ${
-                          user.email_verified
+                          user.emailVerified
                             ? 'text-emerald-600 dark:text-emerald-400'
                             : 'text-amber-600 dark:text-amber-400'
                         }`}
                       />
                       <span
                         className={
-                          user.email_verified
+                          user.emailVerified
                             ? 'text-emerald-700 dark:text-emerald-400 font-medium'
                             : 'text-amber-700 dark:text-amber-400 font-medium'
                         }
                       >
-                        {user.email_verified
+                        {user.emailVerified
                           ? t.emailVerifiedLabel
                           : t.emailUnverifiedLabel}
                       </span>
                     </div>
                   </div>
                 </div>
+
+                <a
+                  href={accountPortalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 px-4 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 rounded-xl transition-colors"
+                >
+                  <UserCheck className="w-4 h-4" />
+                  <span>{t.manageProfileCta}</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </a>
               </div>
 
               <div className="space-y-2">
@@ -223,10 +225,10 @@ export function SsoModal({
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-2">
                   <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {t.ssoDomainLabel}
+                    {t.accountsDomainLabel}
                   </span>
                   <span className="font-mono text-xs sm:text-sm font-medium text-slate-900 dark:text-white">
-                    {auth0Domain}
+                    {accountsDomain}
                   </span>
                 </div>
               </div>
@@ -252,10 +254,10 @@ export function SsoModal({
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-2">
                   <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {t.ssoDomainLabel}
+                    {t.accountsDomainLabel}
                   </span>
                   <span className="font-mono text-xs sm:text-sm font-medium text-slate-900 dark:text-white">
-                    {auth0Domain}
+                    {accountsDomain}
                   </span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1117] border border-slate-200 dark:border-[#232732] flex items-center justify-between gap-2">
@@ -272,7 +274,7 @@ export function SsoModal({
                 {t.isolatedSessionNote}
               </p>
 
-              {/* Auth0 Universal Login & Signup Buttons */}
+              {/* Akun VZ Sign-In & Sign-Up Actions */}
               <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"

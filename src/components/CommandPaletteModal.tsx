@@ -8,6 +8,7 @@ import {
   Search,
   ShieldCheck,
   Star,
+  UserRound,
   X,
 } from 'lucide-react';
 import {
@@ -26,12 +27,13 @@ interface CommandPaletteModalProps {
   isOpen: boolean;
   lang: Language;
   hubMode: HubMode;
+  accountPortalUrl: string;
   isPinned: (id: string) => boolean;
   onTogglePin: (id: string) => void;
   onRecordLaunch: (id: string) => void;
   onSelectHubMode: (mode: HubMode) => void;
   onSelectService: (svc: VzService) => void;
-  onOpenSso: () => void;
+  onOpenAccount: () => void;
   onClose: () => void;
 }
 
@@ -41,7 +43,7 @@ type PaletteActionItem =
       id: string;
       label: string;
       meta: string;
-      icon: 'app' | 'play' | 'games' | 'portal' | 'sso';
+      icon: 'app' | 'play' | 'games' | 'portal' | 'account' | 'profile';
       external?: boolean;
       run: () => void;
     }
@@ -55,12 +57,13 @@ export function CommandPaletteModal({
   isOpen,
   lang,
   hubMode,
+  accountPortalUrl,
   isPinned,
   onTogglePin,
   onRecordLaunch,
   onSelectHubMode,
   onSelectService,
-  onOpenSso,
+  onOpenAccount,
   onClose,
 }: CommandPaletteModalProps) {
   const [query, setQuery] = useState('');
@@ -130,13 +133,25 @@ export function CommandPaletteModal({
       },
       {
         kind: 'command',
-        id: 'cmd-sso',
-        label: t.hub.palette.openSso,
+        id: 'cmd-account',
+        label: t.hub.palette.openAccount,
         meta: 'accounts.vz.gay',
-        icon: 'sso',
+        icon: 'account',
         run: () => {
           onClose();
-          onOpenSso();
+          onOpenAccount();
+        },
+      },
+      {
+        kind: 'command',
+        id: 'cmd-myaccount',
+        label: t.hub.palette.openMyAccount,
+        meta: 'myaccount.vz.gay',
+        icon: 'profile',
+        external: true,
+        run: () => {
+          window.open(accountPortalUrl, '_blank', 'noopener,noreferrer');
+          onClose();
         },
       },
     ];
@@ -190,7 +205,8 @@ export function CommandPaletteModal({
     onSelectHubMode,
     onRecordLaunch,
     onClose,
-    onOpenSso,
+    onOpenAccount,
+    accountPortalUrl,
   ]);
 
   useEffect(() => {
@@ -253,7 +269,7 @@ export function CommandPaletteModal({
 
   if (!isOpen) return null;
 
-  const renderCommandIcon = (icon: 'app' | 'play' | 'games' | 'portal' | 'sso') => {
+  const renderCommandIcon = (icon: 'app' | 'play' | 'games' | 'portal' | 'account' | 'profile') => {
     switch (icon) {
       case 'app':
         return <LayoutGrid className="w-4 h-4" />;
@@ -262,8 +278,10 @@ export function CommandPaletteModal({
         return <Gamepad2 className="w-4 h-4" />;
       case 'portal':
         return <Globe className="w-4 h-4" />;
-      case 'sso':
+      case 'account':
         return <ShieldCheck className="w-4 h-4" />;
+      case 'profile':
+        return <UserRound className="w-4 h-4" />;
     }
   };
 
